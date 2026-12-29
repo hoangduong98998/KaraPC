@@ -1117,9 +1117,9 @@ function registerIpc() {
   });
   listen('sound-settings', () => { if (process.platform === 'win32') shell.openExternal('ms-settings:sound'); });
   listen('save-result', (key, value) => {
-    if (!['mic', 'audioOutput'].includes(key)) return;
+    if (!['mic', 'audioOutput', 'tape'].includes(key)) return;
     results.tests[key] = value;
-    log('kết quả ' + key, {});
+    log('kết quả ' + key, key === 'tape' ? value : {});
   });
   listen('stage-status', onStageStatus);
 }
