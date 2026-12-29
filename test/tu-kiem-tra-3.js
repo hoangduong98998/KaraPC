@@ -43,7 +43,7 @@ module.exports = async function run(k) {
   await press('#voice [data-voice="0.3"]'); await wait(200); split.soft = await onStage('__test.singer().level'); // chưa tách xong mà đổi mức thì màn hình chiếu vẫn phải biết
   await press('#voice [data-voice="0"]');
   await wait(1500); await shot('dang-tach');
-  split.note = await inPanel('document.getElementById("downloadText").textContent'); split.waits = status().state === 'paused' && /tách/.test(split.note); // bài dừng lại đợi tách xong
+  split.note = await inPanel('document.getElementById("downloadText").textContent'); split.waits = status().state === 'paused' && /tách|tải/.test(split.note); // bài dừng lại đợi tách xong
   const watch = setInterval(() => { const p = splitter.progress(key); if (p !== null) split.percent = p; if (state.setup) split.setup = state.setup; }, 300);
   split.recordFrom = await until(() => inPanel('__test.recorder.source()'), 5000) && await inPanel('__test.recorder.source()'); // có local_echo=false là loa bị tắt trong lúc thu
   const loads = await onStage('performance.now()'), askedAt = Date.now(); let last = 0, back = 0; const ahead = setInterval(() => { const now = status().time; if (now < last - 0.3) back++; last = now; }, 100);

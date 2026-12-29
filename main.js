@@ -175,11 +175,11 @@ async function splitFirst(song, mine) {
   let from = null, last = {}; // from: lúc phần trăm bắt đầu nhích lên. last: lần nhích gần nhất và đoán lúc đó còn bao nhiêu giây
   const tell = () => {
     if (held !== wish) return;
-    const loading = song.type === 'youtube' ? downloader.progress(song.id) : null, percent = loading ?? splitter.progress(key), label = loading !== null ? tr('Đang tải bài, vui lòng chờ') : tr('Đang tách lời, vui lòng chờ');
+    const loading = song.type === 'youtube' ? downloader.progress(song.id) : null, percent = loading ?? (splitter.progress(key) || null), label = loading !== null ? tr('Đang tải bài, vui lòng chờ') : tr('Đang tách lời, vui lòng chờ');
     if (loading === null && percent > 0) from ??= { at: Date.now(), percent };
     if (percent !== last.percent) last = { percent, at: Date.now(), left: from && percent - from.percent > 5 ? ((Date.now() - from.at) * (100 - percent)) / (percent - from.percent) / 1000 : 0 };
     const left = last.left && Math.max(5, Math.ceil((last.left - (Date.now() - last.at) / 1000) / 5) * 5);
-    toStage({ name: 'hold', label, title: song.title, percent, text: state.setup || [percent !== null && `${percent}%`, left > 0 && (left < 90 ? tr`còn khoảng ${left} giây` : tr`còn khoảng ${Math.round(left / 60)} phút`)].filter(Boolean).join(', ') || whose(song) });
+    toStage({ name: 'hold', label, title: song.title, percent, text: state.setup || [percent !== null && `${percent}%`, left > 0 && (left < 90 ? tr`còn khoảng ${left} giây` : tr`còn khoảng ${Math.round(left / 60)} phút`)].filter(Boolean).join(', ') || (settings.splitWith ? tr('Đang mở bộ tách giọng') : tr('Lần đầu dùng nên phải dò card đồ họa, có thể mất gần một phút')) });
     pushState({ download: { label: state.setup || label, percent: state.setup ? null : percent, kind: 'split' } });
   };
   const work = async () => {
@@ -839,7 +839,7 @@ const ACTIONS = {
     if (!state.now) return;
     level = clamp(level, 0, 1);
     if (loaded?.voice) { if (level < 1) saveSettings({ voiceLevel: level }); toStage({ name: 'voice', level }); return pushState({ voice: level }); }
-    if (held?.kind === 'split') { if (level < 1) saveSettings({ voiceLevel: level }); else { held.free(); dropSplit(state.now); } return pushState(); } // đang đợi tách mà thôi không đợi nữa
+    if (held?.kind === 'split') { if (level < 1) { saveSettings({ voiceLevel: level }); toStage({ name: 'voice', level }); } else { held.free(); dropSplit(state.now); } return pushState(); } // đang đợi tách mà thôi không đợi nữa
     if (loaded?.type === 'youtube' || !canSplit(state.now)) throw new Error(tr('Bài này đang phát từ trang khác nên không tách giọng được.'));
     state.now.noVoice = level < 1;
     if (level < 1) { saveSettings({ voiceLevel: level }); toStage({ name: 'voice', level }); splitNow(); } else dropSplit(state.now);

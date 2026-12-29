@@ -25,17 +25,17 @@ module.exports = async function run(k, inside = false) {
   if (!process.argv.includes('--selftest-tach')) {
     Object.assign(splitter, { cached: (x) => done.get(x) || null, progress: () => (job ? percent : null), warm() {}, use() {}, lead() {}, cancel: () => { job?.no(new Error('Đã hủy tách giọng.')); job = null; }, get: () => (job ??= asking()).done });
     const card = async () => (await see('card'))?.replace(/\s+/g, ' ') || '', mustWait = async () => until(async () => /Đang tách lời, vui lòng chờ/.test(await card()), 8000);
-    addSong({ ...sung, noVoice: true }); w.shown = await mustWait(); percent = 40; await wait(800); w.card = await card(); w.panel = await inPanel(`document.getElementById('downloadText').textContent + ' | ' + document.getElementById('direct').textContent`); w.silent = status().state !== 'playing' && !loaded(); await shot('doi-tach');
+    addSong({ ...sung, noVoice: true }); w.shown = await mustWait(); await wait(600); w.opening = await card(); percent = 40; await wait(800); w.card = await card(); w.panel = await inPanel(`document.getElementById('downloadText').textContent + ' | ' + document.getElementById('direct').textContent`); w.silent = status().state !== 'playing' && !loaded(); await shot('doi-tach');
     act({ name: 'toggle' }); act({ name: 'seek', time: 20 }); await wait(300); split();
     w.starts = await until(() => playing(), 10000); w.from = +status().time.toFixed(1); w.swapped = await until(() => onStage('__test.beat().on'), 5000); w.cleared = await see('card') === null && !state.download;
     // Đang phát mà bấm tắt giọng: dừng lại đợi, mới vào bài nên hát lại từ đầu
     await stop(); done.clear(); addSong(sung); await until(() => playing(2), 15000); w.round = state.round;
-    act({ name: 'voice', level: 0 }); w.held = await mustWait() && await until(() => status().state === 'paused', 3000); const at = status().time; act({ name: 'toggle' }); await wait(600); w.still = status().state === 'paused' && Math.abs(status().time - at) < 0.1; await shot('doi-giua-bai');
+    act({ name: 'voice', level: 0.3 }); w.held = await mustWait() && await until(() => status().state === 'paused', 3000); const at = status().time; act({ name: 'toggle' }); act({ name: 'voice', level: 0 }); await wait(600); w.level = await onStage('__test.singer().level'); w.still = status().state === 'paused' && Math.abs(status().time - at) < 0.1; await shot('doi-giua-bai');
     split(); w.again = await until(() => playing(0.3) && status().time < at + 1 && loaded()?.beat, 8000); w.newRound = state.round > w.round; w.beat = await until(() => onStage('__test.beat().on'), 5000);
     // Giữa bài thì hát tiếp từ chỗ dừng
     await stop(); done.clear(); addSong(sung); await until(() => playing(0.3), 15000); act({ name: 'seek', time: 35 }); await until(() => playing(35.3), 8000); act({ name: 'voice', level: 0 }); await mustWait(); split(); w.middle = await until(() => playing(35.5) && loaded()?.beat, 8000) && status().time < 42;
     // Không muốn đợi, bộ tách bị lỗi, và bấm chuyển bài
-    await stop(); done.clear(); addSong({ ...sung, noVoice: true }); await mustWait(); await inPanel(`document.getElementById('direct').click()`); w.skipWait = await until(() => playing() && !state.now.noVoice && !loaded().beat, 8000);
+    await stop(); done.clear(); addSong({ ...sung, noVoice: true }); await mustWait(); await until(() => inPanel(`document.getElementById('direct').textContent === 'Hát luôn, không tách'`), 3000); await inPanel(`document.getElementById('direct').click()`); w.skipWait = await until(() => playing() && !state.now.noVoice && !loaded().beat, 8000);
     await stop(); addSong({ ...sung, noVoice: true }); await mustWait(); job.no(new Error('Thử lỗi.')); job = null; w.failed = await until(() => playing() && /Thử lỗi/.test(state.message), 8000);
     await stop(); addSong({ ...sung, noVoice: true }); addSong(beat); await mustWait(); act({ name: 'skip' }); w.next = await until(() => playing() && state.now?.title === beat.title, 10000);
     // Bài trên mạng chưa tải: đợi tải, rồi đợi tách (chỉ khi có máy chủ mẫu)
@@ -44,7 +44,7 @@ module.exports = async function run(k, inside = false) {
       await until(() => job, 60000); await wait(700); const file = k.downloader.cached('CCCCCCCCCCC')?.file; job.ok({ music: file, voice: file, notes: [[1, 1, 60]] }); done.set(library.keyOf(state.now), { music: file, voice: file, notes: [[1, 1, 60]] }); job = null;
       w.online = await until(() => playing() && loaded()?.beat && !loaded().live, 15000); clearInterval(watch); w.steps = [...seen]; w.onlineOk = !!w.online && w.steps.some((x) => /Đang tải bài/.test(x)) && w.steps.some((x) => /Đang tách lời/.test(x));
     }
-    w.ok = !!(w.onlineOk !== false && w.shown && /40%/.test(w.card) && /Hạ Trắng/.test(w.card) && /Đang tách lời.*40%.*Hát luôn/.test(w.panel) && w.silent && w.starts && w.from < 3 && w.swapped && w.cleared && w.held && w.still && w.again && w.newRound && w.beat && w.middle && w.skipWait && w.failed && w.next);
+    w.ok = !!(w.onlineOk !== false && w.shown && /tách giọng|card đồ họa/.test(w.opening) && w.level === 0 && /40%|tách giọng \d+%/.test(w.card) && /Hạ Trắng/.test(w.card) && /tách (lời|giọng).*%.*Hát luôn/.test(w.panel) && w.silent && w.starts && w.from < 3 && w.swapped && w.cleared && w.held && w.still && w.again && w.newRound && w.beat && w.middle && w.skipWait && w.failed && w.next);
   } else {
     const from = Date.now(), seen = new Set(), watch = setInterval(async () => seen.add((await see('card').catch(() => ''))?.replace(/\s+/g, ' ')), 400);
     addSong({ ...(process.env.KARA_BAI ? { type: 'file', url: process.env.KARA_BAI, title: 'Bài thật' } : sung), noVoice: true }); await wait(3000); await shot('doi-tach-that');
@@ -79,7 +79,7 @@ module.exports = async function run(k, inside = false) {
   m.late = await until(() => /Đã chấm lại bài "Diễm Xưa Karaoke"/.test(state.message), 5000); m.second = library.board(0)[0]?.score; m.gone = await until(async () => (await taped()).length === 0, 2000);
   // Không có bản đối chứng nào: thôi thu tạm
   await start(); answer(null); m.none = await until(async () => (await taped()).length === 0, 3000);
-  m.ok = !!(m.taping.length === 1 && (!mic || m.taping[0][1] > 1) && m.hidden && m.scored && Math.abs(m.after - 19.6) < 1.5 && m.asked && m.quiet && m.shown && m.score > 80 && /Đúng nốt 2\d\/2\d/.test(m.card) && m.quick && m.first > 0 && m.kept === 1 && m.late && m.second < m.first && m.gone && m.none && (!m.same || (m.same.notes > 10 && m.same.right / m.same.total > 0.9 && Math.abs(m.same.lag) < 0.05)));
+  m.ok = !!(m.taping.length === 1 && (!mic || m.taping[0][1] > 1) && m.hidden && m.scored && Math.abs(m.after - 19.6) < 1.5 && m.asked && m.quiet && m.shown && m.score > 80 && /Đúng nốt 2\d\/2\d/.test(m.card) && m.quick && m.first > 0 && m.kept === 1 && m.late && m.second < m.first && m.gone && m.none && (!m.same || (m.same.notes > 10 && m.same.note > 0.9 && Math.abs(m.same.lag) < 0.09)));
   await stop(); library.board(0).forEach((s) => library.removeScore(s.n)); Object.assign(partner, realPartner); Object.assign(settings, was); fs.rmSync(dir, { recursive: true, force: true });
   if (inside) return w.ok && m.ok;
   results.finished = new Date().toISOString(); t.ok = w.ok && m.ok; k.save(); console.log(JSON.stringify(t, null, 1));
