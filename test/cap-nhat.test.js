@@ -20,7 +20,7 @@ test('tự cập nhật: bộ cài sai mã, sai cỡ hoặc bị đổi sau khi 
 });
 test('tự cập nhật: đang hát thì chưa tải, bấm tay thì tải ngay, tắt thì thôi', async () => {
   let singing = true; const a = make({ busy: () => singing }); a.u.follow(true, 0); await wait(80); assert.equal(a.calls.length, 0); singing = false; await until(() => a.u.pending()); a.u.follow(false);
-  const b = make({ busy: () => true, pause: 60000 }); b.u.follow(true, 0); await wait(30); assert.equal(b.calls.length, 0); await b.u.check(true); assert.ok(b.u.pending()); b.u.follow(false);
+  const b = make({ busy: () => true, pause: 3000 }); b.u.follow(true, 0); await wait(30); assert.equal(b.calls.length, 0); await b.u.check(true); assert.ok(b.u.pending()); b.u.follow(false);
   const c = make({ busy: () => true }); c.u.follow(true, 0); await wait(30); c.u.follow(false); await wait(40); assert.equal(c.calls.length, 0);
 });
 test('tự cập nhật: không tự cài được thì chỉ mời mở trang tải, cài hỏng hai lần thì thôi', async () => {
