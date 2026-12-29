@@ -35,14 +35,17 @@ test('giới thiệu: đủ thông tin, chỉ mở trang quen, nhận ra bản m
   assert.equal(about.version, require('../package.json').version); assert.ok(about.author && about.account && /^[\w-]+\/[\w-]+$/.test(about.repo)); for (const [name, url] of Object.entries(PAGES)) assert.match(url, /^https:\/\/[^/]+/, name);
   assert.ok(newer('v1.10.0', '1.9.2') && newer('1.2.0', '1.2.0-beta') && !newer('1.1.0', '1.1.0') && !newer('1.0.9', '1.1.0') && !newer('lạ', '1.1.0'));
   const reply = (status, body = {}) => async () => ({ status, ok: status === 200, json: async () => body });
-  assert.deepEqual(await latest({ fetch: reply(200, { tag_name: 'v9.0.0' }), now: '1.1.0' }), { version: '9.0.0', newer: true }); assert.deepEqual(await latest({ fetch: reply(404) }), { version: null, newer: false });
+  assert.deepEqual(await latest({ fetch: reply(200, { tag_name: 'v9.0.0' }), now: '1.1.0' }), { version: '9.0.0', newer: true, file: null }); assert.deepEqual(await latest({ fetch: reply(404) }), { version: null, newer: false, file: null });
   await assert.rejects(latest({ fetch: reply(403) }), /403/); await assert.rejects(latest({ fetch: async () => { throw new Error('x'); } }), /Không kết nối/);
 });
-test('kiểu nền: màu thanh tiêu đề trong phần mềm khớp với bảng màu, đủ hình, và bảng chọn có đủ kiểu', () => {
-  const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8'), css = read('ui/nen.css'), backs = Object.fromEntries([.../const BACKS = \{(.+?)\}/.exec(read('main.js'))[1].matchAll(/(\w+): '(#\w+)'/g)].map((m) => [m[1], m[2]]));
-  assert.ok(Object.keys(backs).length >= 8); for (const [name, bar] of Object.entries(backs)) assert.equal(new RegExp(`\\[data-nen=${name}\\] \\{[^}]*--bar: (#\\w+)`).exec(css)?.[1], bar, name);
-  assert.deepEqual([.../const BACKS = \[(.+)\];/.exec(read('ui/control.js'))[1].matchAll(/\['(\w+)'/g)].map((m) => m[1]).sort(), Object.keys(backs).sort());
-  for (const [, file] of css.matchAll(/url\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(root, 'ui', file)), file);
+test('kiểu nền tối và sáng: màu thanh tiêu đề trong phần mềm khớp với bảng màu, đủ hình, và bảng chọn có đủ kiểu', () => {
+  const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8'), css = read('ui/nen.css'), all = [];
+  for (const map of ['BACKS', 'LIGHTS']) {
+    const backs = Object.fromEntries([...new RegExp(`const ${map} = \\{(.+?)\\}`).exec(read('main.js'))[1].matchAll(/(\w+): '(#\w+)'/g)].map((m) => [m[1], m[2]])); all.push(...Object.keys(backs));
+    assert.equal(Object.keys(backs).length, 8); for (const [name, bar] of Object.entries(backs)) assert.equal(new RegExp(`\\[data-nen=${name}\\](?:\\[data-nen\\])? \\{[^}]*--bar: (#\\w+)`).exec(css)?.[1], bar, name);
+    assert.deepEqual([...new RegExp(`const ${map} = \\[(.+)\\];`).exec(read('ui/control.js'))[1].matchAll(/\['(\w+)'/g)].map((m) => m[1]).sort(), Object.keys(backs).sort());
+  }
+  assert.equal(new Set(all).size, 16); for (const [, file] of css.matchAll(/url\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(root, 'ui', file)), file);
 });
 test('đọc chữ trong hình: bỏ giữa chừng thì ffmpeg tắt ngay, để xóa được video', { skip: process.platform === 'win32' }, async () => {
   const { inThread } = require('../lib/partner'), dir = temp(), fake = path.join(dir, 'ffmpeg'), mark = path.join(dir, 'pid'); fs.writeFileSync(fake, `#!/bin/sh\necho $$ > "${mark}"\nexec sleep 30\n`, { mode: 0o755 });

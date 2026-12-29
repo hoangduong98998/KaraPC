@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('kara', {
   openPage: (name) => ipcRenderer.invoke('open-page', name),
   licenses: () => ipcRenderer.invoke('licenses'),
   latest: () => ipcRenderer.invoke('latest'),
+  updateNow: () => ipcRenderer.invoke('update-now'),
   copyDetails: () => ipcRenderer.invoke('copy-details'),
   options: (o) => ipcRenderer.invoke('options', o),
   scoreName: (n, by) => ipcRenderer.invoke('score-name', n, by),
