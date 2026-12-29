@@ -16,7 +16,7 @@ const save = (name, body) => fs.writeFileSync(path.join(OUT, name + '.svg'), `<s
   const set = (mid, high, turns, shift, gap, color, o) => `<g fill="none" stroke="${color}" stroke-opacity="${o}" stroke-width="1.6" stroke-linejoin="round">${wave(mid, high, turns, shift, gap).map((d) => `<path d="${d}"/>`).join('')}</g>`;
   save('song', set(230, 90, 0.9, 0.4, 24, '#ffb91a', 0.2) + set(560, 130, 0.75, 2.2, 30, '#7fb6ff', 0.2) + set(860, 80, 1.1, 4.1, 22, '#ff6b5c', 0.18));
 }
-// Trống đồng (trong.svg) lấy từ hình có sẵn, xem trong-dong.js.
+// Trống đồng (trong.webp) lấy từ hình có sẵn, xem trong-dong.py.
 // ---------- Giao diện sáng ----------
 let seed = 7; const rnd = (lo = 0, hi = 1) => { seed = (seed * 16807) % 2147483647; return lo + ((seed - 1) / 2147483646) * (hi - lo); }; // ngẫu nhiên cố định, vẽ lại vẫn ra đúng hình cũ
 // Giấy dó: các sợi vỏ cây li ti nằm lẫn trong mặt giấy.

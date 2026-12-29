@@ -15,7 +15,7 @@
 [data-nen=song] { --bg: #0b0d14; --bar: #131622; --pop: #1b1f2e; --field: #04050a; --well: #07080e; --picked: #3a2330;
   --art: url(nen/song.svg), linear-gradient(160deg, #1b2036 0%, #0b0d14 62%); }
 [data-nen=trong] { --bg: #110b06; --bar: #1c1209; --pop: #281b0f; --field: #080402; --well: #0c0704; --picked: #4a2413;
-  --art: url(nen/trong.svg), radial-gradient(80% 90% at 70% 56%, #3f2510 0%, transparent 72%); }
+  --art: url(nen/trong.webp), radial-gradient(80% 90% at 70% 56%, #3f2510 0%, transparent 72%); }
 /* Nền có màu hoặc họa tiết thì các ô phím và cột bên dùng màu trong để nền hiện qua. */
 [data-nen]:is([data-nen=ruou], [data-nen=dem], [data-nen=ngoc], [data-nen=den], [data-nen=loa], [data-nen=song], [data-nen=trong]) { --panel: rgb(255 255 255 / .055); --key: rgb(255 255 255 / .11); --over: rgb(255 255 255 / .19); --line: rgb(255 255 255 / .11); --hole: rgb(255 255 255 / .09); --edge: rgb(255 255 255 / .3); --track: rgb(255 255 255 / .32); --muted: #b9b4b2; --dock: rgb(0 0 0 / .34); }
 
