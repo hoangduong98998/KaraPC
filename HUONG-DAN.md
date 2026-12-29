@@ -41,15 +41,22 @@ Mở bằng biểu tượng **KaraPC** trên màn hình nền hoặc trong menu 
 
 ## Màn hình chiếu
 
-- Bấm **Chiếu** để đưa hình ra HDMI. Muốn chiếu ra màn hình khác thì chọn ở ô **Màn hình**.
+- Có màn hình ngoài thì mở phần mềm là hình chiếu sang đó luôn, bảng điều khiển ở lại màn hình laptop. Chưa cắm màn hình ngoài thì phần mềm mở ở chế độ một cửa sổ. Không muốn tự chiếu thì bỏ dấu ở thẻ **Cài đặt**, mục **Màn hình ngoài**.
+- Cắm màn hình khi phần mềm đang mở thì bấm **Chiếu** để đưa hình ra HDMI. Muốn chiếu ra màn hình khác thì chọn ở ô **Màn hình**.
 - Khi chưa hát, màn hình chờ phát trực tuyến một video đã tắt tiếng. Hát xong, video chạy tiếp từ chỗ đã dừng. Đổi hoặc bỏ video ở thẻ **Cài đặt**.
 
 ## Giao diện và kiểu nền
 
-Thẻ **Cài đặt**, mục **Giao diện**: chọn **Tối** hoặc **Sáng**. Mỗi giao diện có tám kiểu nền, bấm vào ô nào là đổi ngay, và phần mềm nhớ riêng kiểu nền của từng giao diện.
+Thẻ **Cài đặt**, mục **Giao diện**: chọn **Sáng**, **Tối** hoặc **Hệ thống**. Chọn **Hệ thống** thì phần mềm sáng hay tối theo Windows, và Windows đổi là phần mềm đổi theo. Mỗi giao diện có tám kiểu nền, bấm vào ô nào là đổi ngay, và phần mềm nhớ riêng kiểu nền của từng giao diện.
 
 - **Tối:** Đen trơn, Đỏ rượu, Xanh đêm, Xanh ngọc, Đèn sân khấu, Lưới loa, Sóng nhạc, Trống đồng.
 - **Sáng:** Trắng ngà, Hồng đào, Trời xanh, Cốm non, Giấy dó, Gạch bông, Khuông nhạc, Hoa mai.
+
+Trang trên điện thoại dùng cùng màu, hình nền và họa tiết với máy tính, đổi trên máy tính là điện thoại đổi theo.
+
+## Ngôn ngữ
+
+Thẻ **Cài đặt**, mục **Ngôn ngữ**: chọn **Tiếng Việt** hoặc **English** khi không có bài nào đang phát. Màn hình chiếu và trang trên điện thoại đổi theo ngay. Tên bài, danh sách và điểm của bạn giữ nguyên.
 
 ## Cập nhật
 

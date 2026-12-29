@@ -2,21 +2,22 @@
 
 Phần mềm hát karaoke cho Windows. Tìm bài trên YouTube, chiếu ra TV, chọn bài bằng điện thoại, chấm điểm, thu âm và thi hát. Miễn phí, mã nguồn mở, không quảng cáo.
 
-*KaraPC is a free, open source karaoke player for Windows with YouTube search, a second-screen lyrics view, phone remote control, note-by-note scoring and vocal removal. The interface is in Vietnamese.*
+*KaraPC is a free, open source karaoke player for Windows with YouTube search, a second-screen lyrics view, phone remote control, note-by-note scoring and vocal removal. The interface is available in English and Vietnamese: open Settings (Cài đặt) and choose a language.*
 
 ![Màn hình điều khiển của KaraPC](hinh/dieu-khien.png)
 
 ## Tính năng
 
 - **Chọn bài:** tìm trên YouTube có gợi ý khi gõ, mở thư mục nhạc trên máy, hoặc dán link. Bài đã chọn được tải sẵn.
-- **Chiếu ra TV:** hát trong một cửa sổ, hoặc đưa hình sang màn hình thứ hai và điều khiển trên máy tính.
+- **Chiếu ra TV:** hát trong một cửa sổ, hoặc đưa hình sang màn hình thứ hai và điều khiển trên máy tính. Có màn hình ngoài thì mở phần mềm là chiếu luôn.
 - **Điện thoại:** quét mã QR trong cùng mạng Wi-Fi để tìm bài, xếp lượt và cổ vũ. Có mã PIN cho chủ phòng.
 - **Chấm điểm:** so giọng của bạn với từng nốt ca sĩ hát. Bài karaoke không lời thì phần mềm tự tìm bản có ca sĩ để đối chiếu.
 - **Tắt giọng ca sĩ:** biến bài hát thường thành bản karaoke ngay trên máy, dùng card đồ họa nếu có.
 - **Âm thanh:** đổi tông, tốc độ, chọn tông nam hoặc nữ, giữ các bài to bằng nhau, chỉnh tiếng khớp với hình.
 - **Thi hát:** mỗi bên một bài, hoặc chung một bài chia lời nam, lời nữ.
 - **Thu âm** giọng hát kèm nhạc, **cổ vũ** bằng tiếng và hiệu ứng, danh sách riêng, bảng xếp hạng, sao lưu.
-- **Giao diện** sáng hoặc tối, mỗi loại có tám kiểu nền.
+- **Giao diện** sáng, tối hoặc theo Windows, mỗi loại có tám kiểu nền. Trang trên điện thoại dùng cùng kiểu nền với máy tính.
+- **Ngôn ngữ:** tiếng Việt và tiếng Anh.
 
 ![Các kiểu nền của giao diện tối và giao diện sáng](hinh/kieu-nen.jpg)
 

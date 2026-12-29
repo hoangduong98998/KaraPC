@@ -1,3 +1,4 @@
+import { tr } from './lang.js';
 import qrcode from './vendor/qrcode.mjs';
 // Vẽ mã QR thành SVG, luôn nền trắng để máy nào cũng quét được.
 export function drawQr(box, text) {
@@ -11,7 +12,7 @@ export function drawQr(box, text) {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), back = document.createElementNS(ns, 'rect'), path = document.createElementNS(ns, 'path');
   svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Mã QR để chọn bài bằng điện thoại');
+  svg.setAttribute('aria-label', tr('Mã QR để chọn bài bằng điện thoại'));
   svg.setAttribute('shape-rendering', 'crispEdges');
   back.setAttribute('width', size); back.setAttribute('height', size); back.setAttribute('fill', '#fff');
   path.setAttribute('d', d); path.setAttribute('fill', '#000');

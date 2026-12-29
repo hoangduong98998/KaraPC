@@ -1,3 +1,4 @@
+import { tr, views, lang } from './lang.js';
 import { dress, icon, setIcon } from './icons.js';
 const $ = (id) => document.getElementById(id);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -16,7 +17,7 @@ if (!who) { who = Math.random().toString(36).slice(2, 14); store.set('may', who)
 
 async function call(path, body) {
   let r;
-  try { r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Kara': code, 'X-May': who, ...(store.get('chu') && { 'X-Chu': store.get('chu') }) }, body: JSON.stringify(body) }); } catch { throw new Error('Mất kết nối với máy tính.'); }
+  try { r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Kara': code, 'X-May': who, ...(store.get('chu') && { 'X-Chu': store.get('chu') }) }, body: JSON.stringify(body) }); } catch { throw new Error(tr('Mất kết nối với máy tính.')); }
   const data = await r.json();
   if (!r.ok) throw new Error(data.error);
   return data;
@@ -31,18 +32,17 @@ for (const id of TABS) $('tab-' + id).onclick = () => { for (const t of TABS) { 
 function showName(edit) {
   const ten = store.get('ten');
   $('nameBox').hidden = !!ten && !edit; $('hello').hidden = !$('nameBox').hidden;
-  $('hello').replaceChildren(`Chọn bài với tên ${ten}`, el('button', { textContent: 'Đổi tên', onclick: () => { showName(true); $('name').focus(); } }));
+  $('hello').replaceChildren(tr`Chọn bài với tên ${ten}`, el('button', { textContent: tr('Đổi tên'), onclick: () => { showName(true); $('name').focus(); } }));
 }
 $('name').value = store.get('ten');
 $('name').oninput = (e) => store.set('ten', e.target.value.trim());
 $('name').onchange = () => showName();
 showName();
 
-const views = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} T` : n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} Tr` : n >= 1e3 ? `${Math.round(n / 1e3)} N` : String(n)).replace('.', ',') + ' lượt xem';
 let asked = 0, list = null, kind = store.get('loai') || 'karaoke'; // list: danh sách đang mở
 function showKinds() { for (const b of $('kinds').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.kind ? !list && b.dataset.kind === kind : b.dataset.list === (list?.startsWith('list:') ? 'lists' : list)); }
 showKinds();
-const star = (b, on) => { setIcon(b, 'star'); b.ariaLabel = on ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'; b.classList.toggle('on', !!on); };
+const star = (b, on) => { setIcon(b, 'star'); b.ariaLabel = on ? tr('Bỏ khỏi yêu thích') : tr('Thêm vào yêu thích'); b.classList.toggle('on', !!on); };
 function showSongs(songs, empty) {
   $('note').textContent = songs.length ? '' : empty;
   $('results').className = '';
@@ -50,7 +50,7 @@ function showSongs(songs, empty) {
     const pick = s.key ? { key: s.key } : { song: s };
     const mark = el('button', { className: 'star', onclick: async () => { if (await act('favorite', { ...pick, on: !s.favorite })) star(mark, s.favorite = !s.favorite); } });
     star(mark, s.favorite); mark.classList.add('host');
-    const plus = el('button', { className: 'add primary', ariaLabel: `Thêm ${s.title}`, onclick: async () => {
+    const plus = el('button', { className: 'add primary', ariaLabel: tr`Thêm ${s.title}`, onclick: async () => {
       plus.disabled = true;
       const r = await act('add', { ...pick, by: $('name').value.trim() });
       if (r) { mine.add(r.qid); store.set('bai', [...mine].slice(-60).join()); queueKey = ''; show(state); setIcon(plus, 'check'); plus.classList.add('done'); setTimeout(() => { setIcon(plus, 'plus'); plus.classList.remove('done'); plus.disabled = false; }, 1500); } else plus.disabled = false;
@@ -58,7 +58,7 @@ function showSongs(songs, empty) {
     setIcon(plus, 'plus');
     return el('li', {},
       el('div', { className: 'shot' }, el('img', { src: s.id ? `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg` : '', alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: (e) => { e.target.style.visibility = 'hidden'; } }), ...(s.duration ? [el('span', { textContent: fmt(s.duration) })] : []), mark),
-      el('div', { className: 'text' }, el('b', { textContent: s.title }), el('span', { textContent: s.times ? `Đã hát ${s.times} lần` : [s.channel, s.views ? views(s.views) : ''].filter(Boolean).join(' · ') })), plus);
+      el('div', { className: 'text' }, el('b', { textContent: s.title }), el('span', { textContent: s.times ? tr`Đã hát ${s.times} lần` : [s.channel, s.views ? views(s.views) : ''].filter(Boolean).join(' · ') })), plus);
   }));
 }
 // Hỏi máy tính một danh sách bài. Bỏ kết quả đến muộn khi người dùng đã bấm việc khác.
@@ -67,14 +67,14 @@ async function load(path, body, wait, empty) {
   closeSuggest();
   $('note').textContent = wait;
   $('results').replaceChildren(); scrollTo(0, 0);
-  try { const { songs } = await call(path, body); if (mine === asked) showSongs(songs, empty); } catch (err) { if (mine === asked) $('note').textContent = `Chưa lấy được. ${err.message}`; }
+  try { const { songs } = await call(path, body); if (mine === asked) showSongs(songs, empty); } catch (err) { if (mine === asked) $('note').textContent = tr`Chưa lấy được. ${err.message}`; }
 }
 function find(q) {
   q = q.trim();
   if (!q) return;
   $('query').value = q; $('query').blur();
   list = null; showKinds();
-  load('search', { q, kind }, 'Đang tìm...', 'Không thấy bài nào. Thử gõ ngắn hơn hoặc thêm tên ca sĩ.');
+  load('search', { q, kind }, tr('Đang tìm...'), tr('Không thấy bài nào. Thử gõ ngắn hơn hoặc thêm tên ca sĩ.'));
 }
 $('find').onsubmit = (e) => { e.preventDefault(); find($('query').value); };
 $('kinds').onclick = (e) => {
@@ -83,16 +83,16 @@ $('kinds').onclick = (e) => {
   if (b.dataset.kind) { kind = b.dataset.kind; store.set('loai', kind); const was = list; list = null; showKinds(); if ($('query').value.trim()) find($('query').value); else if (was) { asked++; $('note').textContent = ''; $('results').replaceChildren(); } return; }
   list = b.dataset.list; showKinds();
   if (list === 'lists') return showLists();
-  load('library', { kind: list, text: '' }, list === 'advice' ? 'Đang tìm bài hợp với các bài vừa hát...' : '', { saved: 'Chưa có bài nào đã tải.', sung: 'Chưa có bài nào đã hát.', advice: 'Chưa có gợi ý. Hát vài bài rồi xem lại nhé.', folder: 'Chưa có bài nào trong thư mục nhạc.', favorite: 'Chưa có bài yêu thích.' }[list]);
+  load('library', { kind: list, text: '' }, list === 'advice' ? tr('Đang tìm bài hợp với các bài vừa hát...') : '', { saved: tr('Chưa có bài nào đã tải.'), sung: tr('Chưa có bài nào đã hát.'), advice: tr('Chưa có gợi ý. Hát vài bài rồi xem lại nhé.'), folder: tr('Chưa có bài nào trong thư mục nhạc.'), favorite: tr('Chưa có bài yêu thích.') }[list]);
 };
 // Danh sách riêng: tạo trên máy tính, chọn bài được trên điện thoại.
 function showLists() {
   asked++; closeSuggest();
   const all = state?.lists || [];
-  $('note').textContent = all.length ? '' : 'Chưa có danh sách nào. Tạo trên máy tính, ở mục Danh sách.';
+  $('note').textContent = all.length ? '' : tr('Chưa có danh sách nào. Tạo trên máy tính, ở mục Danh sách.');
   $('results').className = 'lists';
-  $('results').replaceChildren(...all.map((l) => el('li', {}, el('button', { onclick: async () => { list = `list:${l.id}`; await load('library', { kind: list, text: '' }, '', 'Danh sách này chưa có bài nào.'); } }, icon('list-music'), el('b', { textContent: l.name }), el('span', { textContent: `${l.count} bài` })),
-    el('button', { className: 'add primary', ariaLabel: `Thêm cả danh sách ${l.name}`, onclick: async () => { const r = await act('list-sing', { id: l.id, by: $('name').value.trim() }); if (r) $('note').textContent = `Đã thêm ${r.count} bài.`; } }, icon('plus')))));
+  $('results').replaceChildren(...all.map((l) => el('li', {}, el('button', { onclick: async () => { list = `list:${l.id}`; await load('library', { kind: list, text: '' }, '', tr('Danh sách này chưa có bài nào.')); } }, icon('list-music'), el('b', { textContent: l.name }), el('span', { textContent: tr`${l.count} bài` })),
+    el('button', { className: 'add primary', ariaLabel: tr`Thêm cả danh sách ${l.name}`, onclick: async () => { const r = await act('list-sing', { id: l.id, by: $('name').value.trim() }); if (r) $('note').textContent = tr`Đã thêm ${r.count} bài.`; } }, icon('plus')))));
   scrollTo(0, 0);
 }
 
@@ -112,7 +112,7 @@ $('query').oninput = async () => {
   $('suggest').replaceChildren(...hints.map((h) => {
     const words = el('span'), same = h.startsWith(text.toLowerCase()) ? text.length : 0;
     words.append(h.slice(0, same), el('b', { textContent: h.slice(same) }));
-    return el('li', { onclick: () => find(h) }, icon('search'), words, el('button', { type: 'button', ariaLabel: `Đưa "${h}" lên ô tìm`, onclick: (e) => { e.stopPropagation(); $('query').value = h + ' '; $('query').focus(); $('query').oninput(); } }, icon('arrow-up-left')));
+    return el('li', { onclick: () => find(h) }, icon('search'), words, el('button', { type: 'button', ariaLabel: tr`Đưa "${h}" lên ô tìm`, onclick: (e) => { e.stopPropagation(); $('query').value = h + ' '; $('query').focus(); $('query').oninput(); } }, icon('arrow-up-left')));
   }));
 };
 
@@ -125,7 +125,7 @@ $('say').onsubmit = async (e) => {
   e.preventDefault();
   const text = $('words').value.trim();
   if (!text) return;
-  try { await call('act', { name: 'say', text, by: $('name').value.trim() }); $('words').value = ''; $('sayNote').textContent = 'Đã gửi lên màn hình.'; } catch (err) { $('sayNote').textContent = err.message; }
+  try { await call('act', { name: 'say', text, by: $('name').value.trim() }); $('words').value = ''; $('sayNote').textContent = tr('Đã gửi lên màn hình.'); } catch (err) { $('sayNote').textContent = err.message; }
 };
 $('keyDown').onclick = () => act('key', { value: state.key - 1 });
 $('keyUp').onclick = () => act('key', { value: state.key + 1 });
@@ -153,29 +153,38 @@ $('volume').oninput = (e) => { touching = true; clearTimeout(volumeTimer); const
 
 [...$('vote').children].forEach((b, side) => { b.onclick = async () => { if (await act('vote', { side, who })) { voted = side; show(state); } }; });
 
+// Màu, hình nền và họa tiết theo đúng kiểu đang chọn trên máy tính, nhớ lại để lần sau mở trang là có ngay.
+let look = '';
+function showLook({ theme, nen }) {
+  if (look === `${theme} ${nen}`) return;
+  look = `${theme} ${nen}`; store.set('nen', look); Object.assign(document.documentElement.dataset, { theme, nen });
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bar').trim();
+}
+if (store.get('nen')) { const [theme, nen] = store.get('nen').split(' '); showLook({ theme, nen }); }
+
 function show(s) {
   state = s;
-  document.documentElement.dataset.theme = s.theme;
+  showLook(s.look);
   if (s.guest !== guestMode) { guestMode = s.guest; checkHost(); }
   document.querySelector('[data-list=folder]').hidden = !s.folder;
   $('mini').hidden = !s.now;
   $('now').textContent = s.now?.title || '';
-  $('nowBy').textContent = s.opening ? 'Đang mở bài' : s.now?.by ? `${s.now.by} chọn` : '';
+  $('nowBy').textContent = s.opening ? tr('Đang mở bài') : s.now?.by ? tr`${s.now.by} chọn` : '';
   $('count').textContent = s.queue.length || '';
   $('empty').hidden = s.queue.length > 0;
   const key = JSON.stringify(s.queue);
   if (key !== queueKey) {
     queueKey = key;
     $('queue').replaceChildren(...s.queue.map((q, i) => el('li', {}, el('i', { textContent: i + 1 }),
-      el('div', {}, el('b', { textContent: q.title }), el('span', { textContent: [q.by && `${q.by} chọn`, q.type === 'file' ? '' : q.ready ? 'Đã tải' : q.percent !== null ? `Đang tải ${q.percent}%` : 'Chờ tải'].filter(Boolean).join(' · ') })),
-      i && host ? el('button', { ariaLabel: `Hát trước: ${q.title}`, title: 'Hát trước', onclick: () => act('first', { qid: q.qid }) }, icon('arrow-up')) : el('i'),
-      host || mine.has(q.qid) ? el('button', { ariaLabel: `Bỏ ${q.title}`, title: 'Bỏ', onclick: () => act('remove', { qid: q.qid }) }, icon('x')) : el('i'))));
+      el('div', {}, el('b', { textContent: q.title }), el('span', { textContent: [q.by && tr`${q.by} chọn`, q.type === 'file' ? '' : q.ready ? tr('Đã tải') : q.percent !== null ? tr`Đang tải ${q.percent}%` : tr('Chờ tải')].filter(Boolean).join(' · ') })),
+      i && host ? el('button', { ariaLabel: tr`Hát trước: ${q.title}`, title: tr('Hát trước'), onclick: () => act('first', { qid: q.qid }) }, icon('arrow-up')) : el('i'),
+      host || mine.has(q.qid) ? el('button', { ariaLabel: tr`Bỏ ${q.title}`, title: tr('Bỏ'), onclick: () => act('remove', { qid: q.qid }) }, icon('x')) : el('i'))));
   }
   $('voteBox').hidden = !s.duel;
   if (!s.duel) voted = null;
   else [...$('vote').children].forEach((b, i) => { b.textContent = `${s.duel.names[i]} (${s.duel.votes[i]})`; b.setAttribute('aria-pressed', voted === i); });
-  $('tab-cheer').lastElementChild.textContent = s.duel ? 'Bình chọn' : 'Cổ vũ';
-  $('toggle').lastElementChild.textContent = $('miniToggle').ariaLabel = s.playing ? 'Dừng' : 'Phát';
+  $('tab-cheer').lastElementChild.textContent = s.duel ? tr('Bình chọn') : tr('Cổ vũ');
+  $('toggle').lastElementChild.textContent = $('miniToggle').ariaLabel = s.playing ? tr('Dừng') : tr('Phát');
   for (const id of ['toggle', 'miniToggle']) setIcon($(id), s.playing ? 'pause' : 'play');
   $('toggle').disabled = $('restart').disabled = !s.now;
   $('skip').disabled = !s.now && !s.queue.length;
@@ -194,18 +203,18 @@ function show(s) {
   if (top !== boardKey) {
     boardKey = top;
     $('boardBox').hidden = !s.board.length;
-    $('board').replaceChildren(...s.board.map((x, i) => el('li', {}, el('b', { textContent: i + 1 }), el('div', {}, el('b', { textContent: x.by || 'Chưa có tên' }), el('span', { textContent: x.title })), el('strong', { textContent: x.score }))));
+    $('board').replaceChildren(...s.board.map((x, i) => el('li', {}, el('b', { textContent: i + 1 }), el('div', {}, el('b', { textContent: x.by || tr('Chưa có tên') }), el('span', { textContent: x.title })), el('strong', { textContent: x.score }))));
   }
   if (!touching) $('volume').value = s.volume;
 }
 
 function connect() {
   const events = new EventSource('/api/events?k=' + encodeURIComponent(code));
-  events.onmessage = (e) => { problem(''); show(JSON.parse(e.data)); };
+  events.onmessage = (e) => { const s = JSON.parse(e.data); if (s.lang !== lang) return location.reload(); problem(''); show(s); }; // máy tính vừa đổi ngôn ngữ thì mở lại trang
   events.onerror = async () => {
     // Máy chủ từ chối thì trình duyệt không tự nối lại, nên hỏi rõ lý do.
-    if (events.readyState !== EventSource.CLOSED) return problem('Mất kết nối với máy tính. Đang thử nối lại...');
-    problem('Mã đã đổi hoặc không đúng. Hãy quét lại mã QR trên màn hình.');
+    if (events.readyState !== EventSource.CLOSED) return problem(tr('Mất kết nối với máy tính. Đang thử nối lại...'));
+    problem(tr('Mã đã đổi hoặc không đúng. Hãy quét lại mã QR trên màn hình.'));
   };
 }
-if (code) connect(); else problem('Hãy quét mã QR trên màn hình để vào đúng buổi hát.');
+if (code) connect(); else problem(tr('Hãy quét mã QR trên màn hình để vào đúng buổi hát.'));

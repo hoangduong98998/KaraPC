@@ -1,3 +1,4 @@
+import { tr } from './lang.js';
 import SignalsmithStretch from './vendor/SignalsmithStretch.mjs';
 import { playDash } from './dash.js';
 import { drawQr } from './qr.js';
@@ -33,7 +34,7 @@ function loadApi() {
     window.onYouTubeIframeAPIReady = resolve;
     const s = document.createElement('script');
     s.src = 'https://www.youtube.com/iframe_api';
-    s.onerror = () => { apiReady = null; s.remove(); reject(new Error('Không tải được YouTube. Kiểm tra kết nối mạng.')); };
+    s.onerror = () => { apiReady = null; s.remove(); reject(new Error(tr('Không tải được YouTube. Kiểm tra kết nối mạng.'))); };
     document.head.append(s);
   });
   return apiReady;
@@ -41,9 +42,9 @@ function loadApi() {
 
 const wall = createWall($('wall'), loadApi, (w) => kara.sendStatus({ turn, wall: w }));
 const YT_ERRORS = {
-  2: 'Mã video không hợp lệ.', 5: 'Trình phát gặp lỗi với video này.', 100: 'Video đã bị xóa hoặc để riêng tư.',
-  101: 'Chủ video không cho phát ngoài YouTube. Hãy chọn bản khác.', 150: 'Chủ video không cho phát ngoài YouTube. Hãy chọn bản khác.',
-  153: 'YouTube chưa nhận ra phần mềm (lỗi 153).',
+  2: tr('Mã video không hợp lệ.'), 5: tr('Trình phát gặp lỗi với video này.'), 100: tr('Video đã bị xóa hoặc để riêng tư.'),
+  101: tr('Chủ video không cho phát ngoài YouTube. Hãy chọn bản khác.'), 150: tr('Chủ video không cho phát ngoài YouTube. Hãy chọn bản khác.'),
+  153: tr('YouTube chưa nhận ra phần mềm (lỗi 153).'),
 };
 
 async function load(item) {
@@ -94,7 +95,7 @@ async function load(item) {
         const s = { [-1]: 'loading', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering', 5: 'loading' }[e.data];
         if (s) setState(s);
       },
-      onError: (e) => { if (mine === request) fail(e.data, YT_ERRORS[e.data] || `YouTube báo lỗi ${e.data}.`); },
+      onError: (e) => { if (mine === request) fail(e.data, YT_ERRORS[e.data] || tr`YouTube báo lỗi ${e.data}.`); },
     },
   });
 }
@@ -104,7 +105,7 @@ video.addEventListener('pause', () => { if (kind === 'file' && !video.ended && v
 video.addEventListener('waiting', () => setState('buffering'));
 video.addEventListener('ended', () => setState('ended'));
 video.addEventListener('error', () => {
-  if (kind === 'file' && video.getAttribute('src') && !dash) fail('file', 'Không đọc được file này.');
+  if (kind === 'file' && video.getAttribute('src') && !dash) fail('file', tr('Không đọc được file này.'));
 });
 
 // ---------- Giọng ca sĩ đã tách ----------
@@ -237,7 +238,7 @@ function setTicker(text) {
   placeQr();
 }
 // Không khí ngày lễ: màu và lời chào của màn hình chờ, cánh hoa, tuyết hoặc bóng bay rơi nhẹ.
-const HELLO = { tet: 'Chúc mừng năm mới', noel: 'Giáng sinh vui vẻ', 'sinh-nhat': 'Chúc mừng sinh nhật' };
+const HELLO = { tet: tr('Chúc mừng năm mới'), noel: tr('Giáng sinh vui vẻ'), 'sinh-nhat': tr('Chúc mừng sinh nhật') };
 let mood = '';
 function setMood(name) {
   mood = HELLO[name] ? name : '';
@@ -247,7 +248,7 @@ function setMood(name) {
 }
 
 // ---------- Thẻ giữa màn hình, tên bài phía trên và mã QR ----------
-function card({ label = 'KaraPC', title = 'Chọn một bài để bắt đầu', text = '', idle = false } = {}) {
+function card({ label = 'KaraPC', title = tr('Chọn một bài để bắt đầu'), text = '', idle = false } = {}) {
   clear();
   kind = null; state = 'idle';
   if ($('yt')) $('yt').hidden = true;
@@ -262,20 +263,20 @@ function card({ label = 'KaraPC', title = 'Chọn một bài để bắt đầu'
 }
 
 // ---------- Điểm ----------
-function showLive(score) { $('live').hidden = score === null; if (score !== null) $('live').textContent = `Điểm ${score}`; }
+function showLive(score) { $('live').hidden = score === null; if (score !== null) $('live').textContent = tr`Điểm ${score}`; }
 function showScore({ result, next }) {
   card(); // dọn bài vừa hát, rồi thay nội dung thẻ bằng điểm
   const mine = request, box = $('score'), get = (c) => box.querySelector('.' + c), started = performance.now(), RUN = 1900;
   $('card').hidden = true; box.hidden = false;
-  get('who').textContent = result.by ? `Điểm của ${result.by}` : 'Điểm của bạn';
+  get('who').textContent = result.by ? tr`Điểm của ${result.by}` : tr('Điểm của bạn');
   get('song').textContent = result.title;
   get('say').textContent = result.comment;
-  get('rank').textContent = result.total > 1 ? `Hạng ${result.rank} trong ${result.total} lượt hát của buổi này` : '';
+  get('rank').textContent = result.total > 1 ? tr`Hạng ${result.rank} trong ${result.total} lượt hát của buổi này` : '';
   get('next').hidden = !next;
-  if (next) get('next').textContent = `Bài tiếp theo: ${next.title}${next.by ? ` (${next.by} chọn)` : ''}`;
+  if (next) get('next').textContent = tr`Bài tiếp theo: ${next.title}${next.by ? tr` (${next.by} chọn)` : ''}`;
   get('parts').replaceChildren(...Object.entries(PARTS).filter(([k]) => result.parts[k] != null).map(([k, name]) => {
     const row = document.createElement('div'), label = document.createElement('span'), bar = document.createElement('i'), fill = document.createElement('u');
-    label.textContent = k === 'note' && result.notes ? `${name} ${result.right}/${result.notes}` : name; fill.style.width = `${Math.round(result.parts[k] * 100)}%`;
+    label.textContent = k === 'note' && result.notes ? `${tr(name)} ${result.right}/${result.notes}` : tr(name); fill.style.width = `${Math.round(result.parts[k] * 100)}%`;
     bar.append(fill); row.append(label, bar);
     return row;
   }));
@@ -310,27 +311,27 @@ function showDuel() {
     e.querySelector('em').textContent = duel.names[i];
     e.querySelector('b').textContent = (duel.kind === 'chung' ? liveSides[i] : duel.scores[i]) ?? '–';
   });
-  mid.textContent = duel.votes[0] + duel.votes[1] ? `phiếu ${duel.votes[0]} : ${duel.votes[1]}` : 'đấu với';
+  mid.textContent = duel.votes[0] + duel.votes[1] ? tr`phiếu ${duel.votes[0]} : ${duel.votes[1]}` : tr('đấu với');
   // Hát chung một bài: báo trước 3 giây khi sắp đổi người.
-  const change = duel.kind === 'chung' && duel.plan?.find(([from]) => from > t && from - t <= 3 && from - (duel.plan.findLast(([x]) => x <= t)?.[0] ?? 0) > 5), who = (i) => (i === 2 ? 'cả hai' : duel.names[i]), just = duel.kind === 'chung' && duel.singing && side !== shownSide && state === 'playing';
+  const change = duel.kind === 'chung' && duel.plan?.find(([from]) => from > t && from - t <= 3 && from - (duel.plan.findLast(([x]) => x <= t)?.[0] ?? 0) > 5), who = (i) => (i === 2 ? tr('cả hai') : duel.names[i]), just = duel.kind === 'chung' && duel.singing && side !== shownSide && state === 'playing';
   if (just) { shownSide = side; clearTimeout(showDuel.timer); showDuel.fresh = true; showDuel.timer = setTimeout(() => { showDuel.fresh = false; }, 2500); }
   $('turn').hidden = !(change || showDuel.fresh) || !duel.singing || state !== 'playing';
   $('turn').classList.toggle('quick', duel.how !== 'doan' && duel.kind === 'chung'); // đổi người từng câu thì báo nhỏ hơn, không che hình
   $('turn').dataset.role = duel.kind === 'chung' ? roleOf(change ? change[1] : side) : 2;
-  if (!$('turn').hidden) $('turn').textContent = change ? `${change[1] === 2 ? 'Cả hai' : who(change[1])} chuẩn bị: ${Math.ceil(change[0] - t)}` : `Tới lượt ${who(side)}`;
+  if (!$('turn').hidden) $('turn').textContent = change ? tr`${change[1] === 2 ? tr('Cả hai') : who(change[1])} chuẩn bị: ${Math.ceil(change[0] - t)}` : tr`Tới lượt ${who(side)}`;
 }
 function showFinal({ final: f, next, celebrate }) {
   card();
   $('card').hidden = true; $('final').hidden = false;
-  $('final').querySelector('.win').textContent = f.winner === null ? 'Hai bên hòa nhau!' : `${f.names[f.winner]} thắng!`;
+  $('final').querySelector('.win').textContent = f.winner === null ? tr('Hai bên hòa nhau!') : tr`${f.names[f.winner]} thắng!`;
   $('final').querySelector('.pair').replaceChildren(...f.names.map((name, i) => {
     const box = document.createElement('div'), put = (tag, text) => { const e = document.createElement(tag); e.textContent = text; box.append(e); };
     box.classList.toggle('best', f.winner === i);
     put('b', name); put('strong', f.total[i]);
-    put('span', f.votes[0] + f.votes[1] ? `${f.points[i]} điểm hát, ${f.votes[i]} phiếu${f.bonus[i] ? ` (+${f.bonus[i]})` : ''}` : 'điểm hát');
+    put('span', f.votes[0] + f.votes[1] ? tr`${f.points[i]} điểm hát, ${f.votes[i]} phiếu${f.bonus[i] ? ` (+${f.bonus[i]})` : ''}` : tr('điểm hát'));
     return box;
   }));
-  $('final').querySelector('.then').textContent = next ? `Bài tiếp theo: ${next.title}` : '';
+  $('final').querySelector('.then').textContent = next ? tr`Bài tiếp theo: ${next.title}` : '';
   placeQr();
   if (celebrate) effects.celebrate(95);
 }
@@ -371,7 +372,7 @@ function info({ now, next, waiting }) {
   };
   put('now', now);
   put('next', next);
-  $('next').querySelector('small').textContent = waiting > 1 ? `Bài tiếp theo (còn ${waiting} bài)` : 'Bài tiếp theo';
+  $('next').querySelector('small').textContent = waiting > 1 ? tr`Bài tiếp theo (còn ${waiting} bài)` : tr('Bài tiếp theo');
   named = !!(now || next);
   placeQr();
 }

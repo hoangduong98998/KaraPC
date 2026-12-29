@@ -1,10 +1,11 @@
 // Phát một bài đang tải dần: hai luồng hình và tiếng được ghép ngay trong trình phát (MediaSource).
+import { tr } from './lang.js';
 const AHEAD = 30, BEHIND = 60; // giây giữ sẵn phía trước và phía sau
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Chờ bộ đệm nhận xong một thao tác.
 const settled = (buffer) => new Promise((ok, no) => {
   const end = (fn, v) => () => { buffer.removeEventListener('updateend', good); buffer.removeEventListener('error', bad); fn(v); };
-  const good = end(ok), bad = end(no, new Error('Trình phát không đọc được đoạn video.'));
+  const good = end(ok), bad = end(no, new Error(tr('Trình phát không đọc được đoạn video.')));
   buffer.addEventListener('updateend', good);
   buffer.addEventListener('error', bad);
 });
@@ -19,7 +20,7 @@ export function playDash(video, { tracks, duration }, onError) {
 
   const grab = async (t, from, to, signal) => {
     const r = await fetch(t.url, { headers: { Range: `bytes=${from}-${to}` }, signal });
-    if (!r.ok) throw new Error('Không đọc được đoạn video.');
+    if (!r.ok) throw new Error(tr('Không đọc được đoạn video.'));
     return r.arrayBuffer();
   };
   const append = async (buffer, data) => { const done = settled(buffer); buffer.appendBuffer(data); await done; };

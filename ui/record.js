@@ -1,4 +1,5 @@
 // Thu giọng người hát và nhạc thành hai phần riêng, để sau này chỉnh to nhỏ và khớp nhịp được. Và phần nghe lại.
+import { tr } from './lang.js';
 import { icon } from './icons.js';
 const RATE = 48000;
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -79,28 +80,28 @@ export function createRecordings(box, { drawQr, busy }) {
   const kept = new Map(); // lời báo và mã QR của các bản vừa lưu
   let list = [], set = { voice: 1, music: 1, lag: 0.12 };
   function details(r) {
-    const note = el('p', { className: 'muted', textContent: kept.get(r.id)?.text || (r.saved ? `Đã lưu: ${r.saved}` : '') }), qr = el('div', { className: 'qr' });
+    const note = el('p', { className: 'muted', textContent: kept.get(r.id)?.text || (r.saved ? tr`Đã lưu: ${r.saved}` : '') }), qr = el('div', { className: 'qr' });
     if (kept.get(r.id)?.link) drawQr(qr, kept.get(r.id).link);
-    const button = el('button', { textContent: 'Nghe', onclick: async () => {
-      if (playing) { sound.pos = where(); pause(); button.textContent = 'Nghe'; return; }
-      if (busy()) { note.textContent = 'Dừng bài đang phát rồi nghe lại.'; return; }
-      if (sound?.id !== r.id) { button.disabled = true; note.textContent = 'Đang mở bản thu...'; try { sound = await load(r); note.textContent = ''; } catch { note.textContent = 'Không mở được bản thu này.'; } button.disabled = false; if (sound?.id !== r.id) return; }
-      play(sound.pos, set); button.textContent = 'Dừng';
+    const button = el('button', { textContent: tr('Nghe'), onclick: async () => {
+      if (playing) { sound.pos = where(); pause(); button.textContent = tr('Nghe'); return; }
+      if (busy()) { note.textContent = tr('Dừng bài đang phát rồi nghe lại.'); return; }
+      if (sound?.id !== r.id) { button.disabled = true; note.textContent = tr('Đang mở bản thu...'); try { sound = await load(r); note.textContent = ''; } catch { note.textContent = tr('Không mở được bản thu này.'); } button.disabled = false; if (sound?.id !== r.id) return; }
+      play(sound.pos, set); button.textContent = tr('Dừng');
     } });
-    const seek = el('input', { type: 'range', min: 0, max: 1000, value: 0, ariaLabel: 'Vị trí bản thu', onchange: (e) => { if (sound?.id !== r.id) return; sound.pos = (e.target.value / 1000) * sound.seconds; if (playing) play(sound.pos, set); } });
+    const seek = el('input', { type: 'range', min: 0, max: 1000, value: 0, ariaLabel: tr('Vị trí bản thu'), onchange: (e) => { if (sound?.id !== r.id) return; sound.pos = (e.target.value / 1000) * sound.seconds; if (playing) play(sound.pos, set); } });
     const slide = (label, name, min, max, step, show) => { const out = el('span', { className: 'muted', textContent: show(set[name]) }); return el('label', { className: 'slide' }, el('span', { textContent: label }), el('input', { type: 'range', min, max, step, value: set[name], oninput: (e) => { set[name] = +e.target.value; out.textContent = show(set[name]); if (playing && name !== 'lag') { playing.gv.gain.value = set.voice * sound.gain; playing.gm.gain.value = set.music; } }, onchange: () => { if (playing && name === 'lag') play(where(), set); } }), out); };
     const percent = (v) => `${Math.round(v * 100)}%`;
-    const save = el('button', { className: 'primary', textContent: 'Lưu file', onclick: async () => {
-      save.disabled = true; note.textContent = 'Đang lưu...';
+    const save = el('button', { className: 'primary', textContent: tr('Lưu file'), onclick: async () => {
+      save.disabled = true; note.textContent = tr('Đang lưu...');
       const x = await kara.recordSave(r.id, set);
       save.disabled = false;
-      if (x.error) { note.textContent = `Chưa lưu được. ${x.error}`; return; }
-      kept.set(r.id, { link: x.link, text: `Đã lưu: ${x.name}.${x.link ? ' Quét mã để tải về điện thoại cùng Wi-Fi.' : ''}` });
+      if (x.error) { note.textContent = tr`Chưa lưu được. ${x.error}`; return; }
+      kept.set(r.id, { link: x.link, text: tr`Đã lưu: ${x.name}.${x.link ? tr(' Quét mã để tải về điện thoại cùng Wi-Fi.') : ''}` });
       draw(true);
     } });
-    const timer = setInterval(() => { if (!button.isConnected) return clearInterval(timer); if (sound?.id === r.id && document.activeElement !== seek) seek.value = (where() / sound.seconds) * 1000; button.textContent = playing && sound?.id === r.id ? 'Dừng' : 'Nghe'; }, 250);
-    return el('div', { className: 'edit' }, el('div', { className: 'bar' }, button, seek), slide('Giọng', 'voice', 0, 2, 0.05, percent), slide('Nhạc', 'music', 0, 2, 0.05, percent),
-      slide('Khớp giọng', 'lag', -0.1, 0.5, 0.01, (v) => `${Math.round(v * 1000)} ms`), el('div', { className: 'bar' }, save, el('button', { textContent: 'Mở thư mục', onclick: () => kara.recordFolder() })), note, qr);
+    const timer = setInterval(() => { if (!button.isConnected) return clearInterval(timer); if (sound?.id === r.id && document.activeElement !== seek) seek.value = (where() / sound.seconds) * 1000; button.textContent = playing && sound?.id === r.id ? tr('Dừng') : tr('Nghe'); }, 250);
+    return el('div', { className: 'edit' }, el('div', { className: 'bar' }, button, seek), slide(tr('Giọng'), 'voice', 0, 2, 0.05, percent), slide(tr('Nhạc'), 'music', 0, 2, 0.05, percent),
+      slide(tr('Khớp giọng'), 'lag', -0.1, 0.5, 0.01, (v) => `${Math.round(v * 1000)} ms`), el('div', { className: 'bar' }, save, el('button', { textContent: tr('Mở thư mục'), onclick: () => kara.recordFolder() })), note, qr);
   }
   function draw(force) {
     const k = JSON.stringify([list, open]);
@@ -108,8 +109,8 @@ export function createRecordings(box, { drawQr, busy }) {
     key = k;
     box.replaceChildren(...list.map((r) => {
       const head = el('div', { className: 'line' },
-        el('button', { className: 'text', ariaExpanded: open === r.id, onclick: () => { pause(); open = open === r.id ? null : r.id; draw(); } }, el('b', { textContent: r.title, title: r.title }), el('span', { className: 'muted', textContent: [r.by, r.time, fmt(r.seconds), r.score != null && `${r.score} điểm`, r.saved && 'đã lưu'].filter(Boolean).join(' · ') })),
-        el('button', { title: 'Xóa bản thu', ariaLabel: `Xóa bản thu ${r.title}`, onclick: () => { if (sound?.id === r.id) { pause(); sound = null; } kara.recordRemove(r.id); } }, icon('x')));
+        el('button', { className: 'text', ariaExpanded: open === r.id, onclick: () => { pause(); open = open === r.id ? null : r.id; draw(); } }, el('b', { textContent: r.title, title: r.title }), el('span', { className: 'muted', textContent: [r.by, r.time, fmt(r.seconds), r.score != null && tr`${r.score} điểm`, r.saved && tr('đã lưu')].filter(Boolean).join(' · ') })),
+        el('button', { title: tr('Xóa bản thu'), ariaLabel: tr`Xóa bản thu ${r.title}`, onclick: () => { if (sound?.id === r.id) { pause(); sound = null; } kara.recordRemove(r.id); } }, icon('x')));
       return el('li', {}, head, ...(open === r.id ? [details(r)] : []));
     }));
   }

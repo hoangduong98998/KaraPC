@@ -29,6 +29,7 @@ const backup = require('./lib/backup');
 const place = require('./lib/place');
 const { about, latest, PAGES } = require('./lib/about');
 const { createUpdater } = require('./lib/update');
+const { tr, setLang, getLang, guess } = require('./lib/lang');
 
 const SELFTEST = process.argv.some((a) => a.startsWith('--selftest'));
 const APP_REFERER = 'https://com.karapc.desktop/';
@@ -44,7 +45,14 @@ const MIN_FREE = 2e9; // ngừng tải sẵn khi ổ đĩa còn dưới 2 GB
 const BAR = 36; // chiều cao thanh tiêu đề, khớp với hàng đầu tiên trong ui/control.css
 const BACKS = { tron: '#181818', ruou: '#21090e', dem: '#0b1524', ngoc: '#0a1c18', den: '#170d0c', loa: '#17191c', song: '#131622', trong: '#1c1209' }; // kiểu nền tối và màu thanh tiêu đề, khớp với --bar trong ui/control.css và ui/nen.css
 const LIGHTS = { trang: '#e9e7e2', dao: '#f6dfdd', troi: '#d8e8f4', com: '#e0ebcd', giay: '#e8dcc4', gach: '#e6decf', khuong: '#ebe4d5', mai: '#f3e7c8' }; // kiểu nền sáng
-const barColors = ({ theme, back, light }) => (theme === 'sang' ? { color: LIGHTS[light] || LIGHTS.trang, symbolColor: '#171717' } : { color: BACKS[back] || BACKS.tron, symbolColor: '#f4f4f4' });
+const barColors = ({ theme, nen }) => (theme === 'sang' ? { color: LIGHTS[nen] || LIGHTS.trang, symbolColor: '#171717' } : { color: BACKS[nen] || BACKS.tron, symbolColor: '#f4f4f4' });
+// Giao diện đang hiện: 'may' là theo Windows, nên phải hỏi Windows đang để sáng hay tối.
+function lookNow() {
+  const source = { sang: 'light', toi: 'dark' }[settings.theme] || 'system';
+  if (nativeTheme.themeSource !== source) nativeTheme.themeSource = source;
+  const theme = nativeTheme.shouldUseDarkColors ? 'toi' : 'sang';
+  return { theme, nen: theme === 'sang' ? settings.light : settings.back };
+}
 
 // Nơi chứa công cụ, cài đặt, danh sách bài, và cả bài đã tải nếu người dùng không chọn chỗ khác: %APPDATA%\KaraPC
 app.setPath('userData', path.join(process.env.KARA_APPDATA || app.getPath('appData'), 'KaraPC')); // KARA_APPDATA: để thử mà không đụng tới bài và điểm thật
@@ -71,7 +79,7 @@ let home = null; // chỗ cũ của cửa sổ điều khiển khi phải như�
 let status = { state: 'idle', time: 0, duration: 0 };
 const state = {
   mode: 'single', displays: [], stageDisplay: null, stageTarget: null, now: null, message: '', download: null,
-  videos: { count: 0, bytes: 0, last: 0 }, key: 0, rate: 100, voice: null, folder: { path: '', count: 0, busy: false, missing: false }, lists: [], version: app.getVersion(), setup: '', recordings: [], duel: null, volume: 100, round: 0, options: {}, board: [], names: [], sounds: [], about, update: { step: '', version: '', percent: 0 }, store: { path: '', own: false, missing: false, moving: null }, phone: { url: '', addresses: [], port: 0, count: 0, showQr: false },
+  videos: { count: 0, bytes: 0, last: 0 }, key: 0, rate: 100, voice: null, folder: { path: '', count: 0, busy: false, missing: false }, lists: [], version: app.getVersion(), setup: '', recordings: [], duel: null, volume: 100, round: 0, options: {}, board: [], names: [], sounds: [], about, look: { theme: 'toi', nen: 'den' }, update: { step: '', version: '', percent: 0 }, store: { path: '', own: false, missing: false, moving: null }, phone: { url: '', addresses: [], port: 0, count: 0, showQr: false },
 };
 const queue = createQueue({ onChange: () => { pushState(); sendInfo(); } });
 const duel = createDuel({ onChange: () => { pushState({ duel: duel.view() }); toStage({ name: 'duel', duel: duel.view() }); } });
@@ -122,7 +130,7 @@ function sendInfo() {
 }
 function phoneSnapshot() {
   return {
-    now: state.now && { title: state.now.title, by: state.now.by, full: state.now.full }, guest: !!settings.guest, lists: state.lists, folder: state.folder.count, theme: settings.theme, rate: state.rate, playing: ['playing', 'buffering'].includes(status.state),
+    now: state.now && { title: state.now.title, by: state.now.by, full: state.now.full }, guest: !!settings.guest, lists: state.lists, folder: state.folder.count, look: state.look, lang: getLang(), rate: state.rate, playing: ['playing', 'buffering'].includes(status.state),
     opening: !!state.download, time: Math.floor(status.time), duration: Math.floor(status.duration), key: state.key, volume: state.volume, queue: queueView(),
     duel: state.duel && { names: state.duel.names, votes: state.duel.votes }, board: state.board.slice(0, 5), sounds: state.sounds.map(({ name, label }) => ({ name, label })), visual: canDraw(),
   };
@@ -158,7 +166,7 @@ async function splitNow() {
   const song = state.now, mine = turn;
   if (!song || !loaded || loaded.beat || loaded.type === 'youtube') return;
   const ask = ++asked; // bấm Tắt, Có rồi lại Tắt thì chỉ lần bấm cuối được báo lỗi
-  if (!splitter.ready()) pushState({ message: 'Lần đầu dùng cần tải bộ tách giọng, khoảng 180 MB. Bạn cứ hát tiếp trong lúc chờ.' });
+  if (!splitter.ready()) pushState({ message: tr('Lần đầu dùng cần tải bộ tách giọng, khoảng 180 MB. Bạn cứ hát tiếp trong lúc chờ.') });
   const put = (s) => {
     if (turn !== mine || !state.now?.noVoice || !loaded || loaded.beat) return;
     Object.assign(loaded, splitSound(s)); splitter.use(library.keyOf(song));
@@ -172,13 +180,13 @@ async function splitNow() {
     put(s);
     if (turn !== mine || !loaded?.beat) return;
     setNotes(s.notes);
-    pushState(s.notes.length ? {} : { message: 'Không nghe thấy giọng ca sĩ trong bài này.' });
+    pushState(s.notes.length ? {} : { message: tr('Không nghe thấy giọng ca sĩ trong bài này.') });
   } catch (e) {
     log('tách giọng lỗi', { key: library.keyOf(song), message: e.message });
     if (turn !== mine || ask !== asked || !state.now?.noVoice) return;
     state.now.noVoice = false; delete loaded.beat; delete loaded.voice;
     toStage({ name: 'split', turn, item: null });
-    pushState({ voice: null, message: `Chưa tách được giọng ca sĩ. ${e.message}` });
+    pushState({ voice: null, message: tr`Chưa tách được giọng ca sĩ. ${e.message}` });
   } finally { clearInterval(where); }
 }
 // Các bài trong hàng chờ được tách sẵn, lần lượt, sau khi đã tải xong.
@@ -190,7 +198,7 @@ async function splitAhead() {
     while (state.store.moving === null) {
       const item = queue.list().find((i) => i.noVoice && !i.splitFailed && !splitter.cached(library.keyOf(i)) && (i.type === 'file' || downloader.cached(i.id)));
       if (!item || lowDisk()) break;
-      try { await splitSong(item); } catch (e) { if (item.noVoice && !/^Đã hủy/.test(e.message)) { item.splitFailed = true; log('tách sẵn lỗi', { message: e.message }); } }
+      try { await splitSong(item); } catch (e) { if (item.noVoice && !/^(Đã hủy|Cancelled)/.test(e.message)) { item.splitFailed = true; log('tách sẵn lỗi', { message: e.message }); } }
       pushState();
     }
   } finally { splitting = false; }
@@ -206,7 +214,7 @@ function guideText(song) {
   if (busy) return busy;
   if (!wantsGuide(song)) return '';
   const r = partner.cached(key, 'not');
-  return !r ? '' : r.found ? `Chấm từng nốt theo bản "${r.from.title.slice(0, 60)}"` : 'Không tìm được bản có ca sĩ nên chấm theo hợp âm';
+  return !r ? '' : r.found ? tr`Chấm từng nốt theo bản "${r.from.title.slice(0, 60)}"` : tr('Không tìm được bản có ca sĩ nên chấm theo hợp âm');
 }
 // Bài đang hát còn đang tải thì việc làm sẵn không giành đường truyền với nó.
 async function fileLater(song) {
@@ -217,7 +225,7 @@ async function fileLater(song) {
 const missed = new Map(); // việc vừa hỏng vì mạng: lát nữa mới làm sẵn lại
 async function learn(kind, song, first, onPart) {
   const key = library.keyOf(song);
-  try { return await partner.get(kind, key, song, () => (first ? fileOf(song) : fileLater(song)), { first, onPart }); } catch (e) { if (!/hủy/.test(e.message)) { missed.set(`${kind}.${key}`, Date.now()); log('chưa học được từ bản khác', { kind, key, message: e.message }); } return null; }
+  try { return await partner.get(kind, key, song, () => (first ? fileOf(song) : fileLater(song)), { first, onPart }); } catch (e) { if (!/hủy|cancelled/i.test(e.message)) { missed.set(`${kind}.${key}`, Date.now()); log('chưa học được từ bản khác', { kind, key, message: e.message }); } return null; }
 }
 async function guideNow() {
   const song = state.now, mine = turn;
@@ -332,7 +340,7 @@ async function setMode(mode, reason = 'người dùng') {
     const external = target && screen.getAllDisplays().find((d) => d.id === target.id);
     if (external) clearStageDisplay(displays, target);
     const b = external ? external.bounds : { x: 80, y: 80, width: 960, height: 540 };
-    stageWin = new BaseWindow({ ...b, title: 'KaraPC màn hình chiếu', icon: LOGO, backgroundColor: '#000000', autoHideMenuBar: true, frame: !external });
+    stageWin = new BaseWindow({ ...b, title: tr('KaraPC màn hình chiếu'), icon: LOGO, backgroundColor: '#000000', autoHideMenuBar: true, frame: !external });
     nameWindow(stageWin);
     stageWin.on('resize', placeStage);
     stageWin.on('close', (e) => { if (state.mode === 'extend') { e.preventDefault(); setMode('single', 'đóng cửa sổ chiếu'); } });
@@ -512,7 +520,7 @@ function endSong() {
   const leak = settings.scoring && live?.leak, result = finishScore();
   const final = result?.final, card = result && result.score !== undefined ? result : null;
   playNext({ result: card, final, pause: (card ? SCORE_CARD : 0) + (final ? FINAL_CARD : 0) || (queue.list().length ? NEXT_CARD : 0) });
-  if (leak) pushState({ message: 'Bài vừa rồi không có điểm vì micro nghe cả nhạc. Hãy để micro xa loa hơn, hoặc đặt cho mixer, soundcard chỉ gửi tiếng micro vào máy tính.' });
+  if (leak) pushState({ message: tr('Bài vừa rồi không có điểm vì micro nghe cả nhạc. Hãy để micro xa loa hơn, hoặc đặt cho mixer, soundcard chỉ gửi tiếng micro vào máy tính.') });
 }
 
 // Hát bài đầu hàng chờ. pause: hiện thẻ điểm hoặc thẻ "Bài tiếp theo" vài giây trước khi phát.
@@ -536,7 +544,7 @@ function playNext({ pause = 0, result = null, final = null } = {}) {
   }
   state.now = { ...song, full: false };
   forget();
-  if (!result && !final && pause) toStage({ name: 'notice', turn, label: 'Bài tiếp theo', title: song.title, text: whose(song) });
+  if (!result && !final && pause) toStage({ name: 'notice', turn, label: tr('Bài tiếp theo'), title: song.title, text: whose(song) });
   const begin = (early) => { startNow = null; clearTimeout(nextTimer); if (turn === mine) play(song, mine, !!pause && !result && !final && !early); };
   if (song.type === 'youtube') downloader.open(song.id).catch(() => {}); // tận dụng lúc hiện thẻ để mở trước
   if (wantsGuide(song)) learn('not', song, true);
@@ -546,8 +554,8 @@ function playNext({ pause = 0, result = null, final = null } = {}) {
 }
 // Đang thi hát thì báo tới lượt ai, bình thường thì báo ai chọn bài.
 function whose(song) {
-  if (duel.on()) return duel.kind() === 'chung' ? `${duel.names().join(' và ')} thi hát` : `Tới lượt ${duel.names()[duel.side()]}`;
-  return song.by ? `${song.by} chọn` : '';
+  if (duel.on()) return duel.kind() === 'chung' ? tr`${duel.names().join(tr(' và '))} thi hát` : tr`Tới lượt ${duel.names()[duel.side()]}`;
+  return song.by ? tr`${song.by} chọn` : '';
 }
 // Bài đang chờ sau thẻ điểm mà có bài khác chen vào: trả nó về đầu hàng chờ để không bị mất.
 function putBack() {
@@ -565,8 +573,8 @@ async function playFile(song, mine, force = false) {
   try {
     const file = await converter.open(key, song.url, { force, onWait: () => {
       if (turn !== mine) return;
-      toStage({ name: 'notice', turn, label: 'Đang chuyển đổi để phát được', title: song.title, text: whose(song) });
-      pushState({ message: '', download: { label: CHANGING, percent: converter.progress(key) } });
+      toStage({ name: 'notice', turn, label: tr('Đang chuyển đổi để phát được'), title: song.title, text: whose(song) });
+      pushState({ message: '', download: { label: tr(CHANGING), percent: converter.progress(key) } });
     } });
     if (turn === mine) load({ type: 'file', url: server.addMedia(file) }, song, {}, force);
   } catch (e) { if (turn === mine) official(song, e.message); }
@@ -578,8 +586,8 @@ async function play(song, mine, cardShown) {
   if (song.type === 'file') return playFile(song, mine);
   const started = Date.now(), { id } = song, hit = downloader.cached(id);
   if (!hit) {
-    pushState({ message: '', download: { label: 'Đang mở bài, thường mất vài giây', percent: null } });
-    if (!cardShown) toStage({ name: 'notice', turn, label: 'Đang mở bài', title: song.title, text: whose(song) });
+    pushState({ message: '', download: { label: tr('Đang mở bài, thường mất vài giây'), percent: null } });
+    if (!cardShown) toStage({ name: 'notice', turn, label: tr('Đang mở bài'), title: song.title, text: whose(song) });
   }
   try {
     const r = await downloader.open(id);
@@ -591,7 +599,7 @@ async function play(song, mine, cardShown) {
       item.live = { duration: r.duration, tracks: {} };
       for (const [k, t] of Object.entries(r.tracks)) item.live.tracks[k] = { url: server.addMedia(t), mime: t.mime, init: t.init, segments: t.segments };
       r.finished.then(() => { log('tải xong', { id, seconds: +((Date.now() - started) / 1000).toFixed(1) }); setTimeout(tidyVideos, 200); })
-        .catch((e) => { if (turn === mine && loaded?.live) official(song, `Mất kết nối khi đang tải (${e.message}).`, status.time); });
+        .catch((e) => { if (turn === mine && loaded?.live) official(song, tr`Mất kết nối khi đang tải (${e.message}).`, status.time); });
     }
     const test = { ok: true, id, seconds: +((Date.now() - started) / 1000).toFixed(1), kind: r.file ? 'file có sẵn' : 'vừa tải vừa phát' };
     results.tests.open = test;
@@ -606,18 +614,18 @@ async function play(song, mine, cardShown) {
 // Không tải được thì vẫn hát bằng trình phát chính thức của YouTube.
 function official(song, why, start = 0) {
   if (song.url) { // bài từ trang khác không có trình phát thay thế
-    toStage({ name: 'notice', turn, label: 'Không mở được bài này', title: song.title, text: '' });
-    pushState({ download: null, message: `Không mở được bài này. ${why}` });
+    toStage({ name: 'notice', turn, label: tr('Không mở được bài này'), title: song.title, text: '' });
+    pushState({ download: null, message: tr`Không mở được bài này. ${why}` });
     const mine = turn;
     nextTimer = setTimeout(() => { if (turn === mine) playNext(); }, 4000);
     return;
   }
-  load({ type: 'youtube', id: song.id, start: Math.floor(start) }, song, { message: `Đang phát bằng YouTube nên tạm thời không đổi tông được. ${why}` }, start > 5);
+  load({ type: 'youtube', id: song.id, start: Math.floor(start) }, song, { message: tr`Đang phát bằng YouTube nên tạm thời không đổi tông được. ${why}` }, start > 5);
 }
 
 // ---------- Hàng chờ ----------
 function addSong(song, { first = false, now = false } = {}) {
-  if (state.store.moving !== null) throw new Error('Đang chuyển các bài sang chỗ lưu mới. Chờ xong rồi chọn tiếp nhé.');
+  if (state.store.moving !== null) throw new Error(tr('Đang chuyển các bài sang chỗ lưu mới. Chờ xong rồi chọn tiếp nhé.'));
   if (song.type !== 'file') downloader.know(song);
   if (settings.autoSplit && canSplit(song) && hasSinger(song)) song = { ...song, noVoice: true };
   if (now) putBack();
@@ -641,7 +649,7 @@ async function fillAhead() {
       if (now?.type === 'youtube' && downloader.progress(now.id) !== null) { await downloader.get(now.id).catch(() => {}); continue; }
       const item = queue.list().find((i) => !i.failed && (isLocal(i) ? !i.checked : i.type === 'youtube' && !downloader.cached(i.id)));
       if (!item) break;
-      if (lowDisk()) { pushState({ message: 'Ổ đĩa sắp đầy nên tạm ngừng tải sẵn các bài trong hàng chờ.' }); break; }
+      if (lowDisk()) { pushState({ message: tr('Ổ đĩa sắp đầy nên tạm ngừng tải sẵn các bài trong hàng chờ.') }); break; }
       if (isLocal(item)) { // đổi trước các file mà trình phát không đọc được
         item.checked = true;
         try { await converter.open(library.keyOf(item), item.url, { onWait: () => pushState() }); } catch (e) { if (queue.list().includes(item)) { item.failed = true; log('chuyển đổi sẵn lỗi', { message: e.message }); } }
@@ -707,13 +715,13 @@ async function phoneSearch(text, kind = settings.findKind) {
 
 // ---------- Lệnh chung cho bảng điều khiển và điện thoại ----------
 function checked(song) {
-  if (!song || !/^[A-Za-z0-9_-]{11}$/.test(song.id || '')) throw new Error('Bài hát không hợp lệ.');
+  if (!song || !/^[A-Za-z0-9_-]{11}$/.test(song.id || '')) throw new Error(tr('Bài hát không hợp lệ.'));
   return { type: 'youtube', id: song.id, url: downloader.page(song.id), title: song.title || song.id, channel: song.channel, duration: song.duration };
 }
 // Bài mà nút bấm đang nói tới: có mã thì lấy trong danh sách của máy, không thì là kết quả tìm.
 function chosen({ key, song }) {
   const saved = key && (library.get(String(key)) || folder.get(String(key)));
-  if (key && !saved) throw new Error('Không còn bài này trong danh sách.');
+  if (key && !saved) throw new Error(tr('Không còn bài này trong danh sách.'));
   return saved || checked(song);
 }
 const gone = (song) => isLocal(song) && !fs.existsSync(song.url);
@@ -724,7 +732,7 @@ const ACTIONS = {
   // key: bài lấy từ danh sách đã hát hoặc yêu thích. song: bài lấy từ kết quả tìm.
   add({ by, first, now, ...pick }, from) {
     const song = chosen(pick);
-    if (gone(song)) throw new Error('File của bài này không còn trên máy.');
+    if (gone(song)) throw new Error(tr('File của bài này không còn trên máy.'));
     const item = addSong({ ...song, by, phone: from?.phone || null }, { first: !!first && from?.host !== false, now: !!now && !from });
     return { qid: item.qid };
   },
@@ -736,13 +744,13 @@ const ACTIONS = {
   'list-put'({ id, on, ...pick }) { library.putIn(id, chosen(pick), on); showLists(); },
   'list-sing'({ id, by }, from) {
     const songs = library.songsIn(String(id)).map((s) => library.get(s.key)).filter((s) => !gone(s)), room = 100 - queue.list().length;
-    if (!songs.length) throw new Error('Danh sách này chưa có bài nào hát được.');
+    if (!songs.length) throw new Error(tr('Danh sách này chưa có bài nào hát được.'));
     for (const s of songs.slice(0, room)) addSong({ ...s, by, phone: from?.phone || null });
     return { count: Math.min(room, songs.length) };
   },
   remove({ qid }, from) {
     const old = queue.list().find((i) => i.qid === +qid);
-    if (from?.host === false && old && old.phone !== from.phone) throw new Error('Bạn chỉ bỏ được bài do bạn chọn.');
+    if (from?.host === false && old && old.phone !== from.phone) throw new Error(tr('Bạn chỉ bỏ được bài do bạn chọn.'));
     const item = queue.remove(+qid);
     if (item) { dropConvert(item); forget(); }
     if (item?.type === 'youtube' && state.now?.id !== item.id && !queue.list().some((i) => i.id === item.id)) downloader.cancel(item.id);
@@ -765,7 +773,7 @@ const ACTIONS = {
   tone({ who }) {
     if (!state.now?.full) return;
     const shift = shiftFor(who === 'nu' ? 'nu' : 'nam', state.now.title, loaded?.notes);
-    if (shift === null) throw new Error('Chưa biết bài này đang ở tông nam hay tông nữ. Hãy chỉnh bằng nút trừ và nút cộng.');
+    if (shift === null) throw new Error(tr('Chưa biết bài này đang ở tông nam hay tông nữ. Hãy chỉnh bằng nút trừ và nút cộng.'));
     ACTIONS.key({ value: shift });
     return { key: shift };
   },
@@ -775,7 +783,7 @@ const ACTIONS = {
     if (!state.now) return;
     level = clamp(level, 0, 1);
     if (loaded?.voice) { if (level < 1) saveSettings({ voiceLevel: level }); toStage({ name: 'voice', level }); return pushState({ voice: level }); }
-    if (loaded?.type === 'youtube' || !canSplit(state.now)) throw new Error('Bài này đang phát từ trang khác nên không tách giọng được.');
+    if (loaded?.type === 'youtube' || !canSplit(state.now)) throw new Error(tr('Bài này đang phát từ trang khác nên không tách giọng được.'));
     state.now.noVoice = level < 1;
     if (level < 1) { saveSettings({ voiceLevel: level }); toStage({ name: 'voice', level }); splitNow(); } else dropSplit(state.now);
     pushState();
@@ -790,22 +798,22 @@ const ACTIONS = {
   vote({ side, who }) { duel.vote(who, side); },
   effect({ effect }) {
     const name = String(effect), own = name.startsWith('tep:') ? sounds.open(name) : null;
-    if (!own && !EFFECTS.includes(name)) throw new Error('Không có hiệu ứng này.');
+    if (!own && !EFFECTS.includes(name)) throw new Error(tr('Không có hiệu ứng này.'));
     toStage({ name: 'effect', effect: own ? 'tep' : name, ...own });
   },
   emoji({ emoji }) { if (EMOJI.includes(emoji) && ++emojiCount <= 12) toStage({ name: 'emoji', emoji }); },
   say({ text, by }) {
     const words = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
-    if (!words) throw new Error('Bạn chưa viết lời nhắn.');
-    if (Date.now() - lastSay < 1500) throw new Error('Vừa có lời nhắn khác, đợi một chút rồi gửi lại.');
+    if (!words) throw new Error(tr('Bạn chưa viết lời nhắn.'));
+    if (Date.now() - lastSay < 1500) throw new Error(tr('Vừa có lời nhắn khác, đợi một chút rồi gửi lại.'));
     lastSay = Date.now();
     toStage({ name: 'say', text: words, by: String(by ?? '').trim().slice(0, 24) });
   },
   // Lời chúc to giữa màn hình, kèm bóng bay.
   greet({ text }) {
     const words = line(60)(text);
-    if (!words) throw new Error('Bạn chưa viết lời chúc.');
-    if (!canDraw()) throw new Error('Bài này đang phát bằng YouTube nên chưa hiện được lời chúc.');
+    if (!words) throw new Error(tr('Bạn chưa viết lời chúc.'));
+    if (!canDraw()) throw new Error(tr('Bài này đang phát bằng YouTube nên chưa hiện được lời chúc.'));
     toStage({ name: 'greet', text: words });
   },
 };
@@ -816,8 +824,8 @@ const GUEST = new Set(['add', 'list-sing', 'remove', 'effect', 'emoji', 'say', '
 // from: null là bảng điều khiển trên máy, còn không thì là { phone, host } của điện thoại gửi lệnh.
 function act(cmd, from = null) {
   const name = String(cmd?.name);
-  if (!Object.hasOwn(ACTIONS, name) || (from && !PHONE.has(name))) throw new Error('Không có lệnh này.');
-  if (from && !from.host && !GUEST.has(name)) throw new Error('Chỉ chủ phòng làm được việc này. Nhập mã PIN ở mục Điều khiển.');
+  if (!Object.hasOwn(ACTIONS, name) || (from && !PHONE.has(name))) throw new Error(tr('Không có lệnh này.'));
+  if (from && !from.host && !GUEST.has(name)) throw new Error(tr('Chỉ chủ phòng làm được việc này. Nhập mã PIN ở mục Điều khiển.'));
   return ACTIONS[name](cmd, from) ?? {};
 }
 
@@ -825,8 +833,8 @@ function act(cmd, from = null) {
 // Mỗi cài đặt có một cách kiểm tra. Giá trị lạ thì bỏ qua, nên file sao lưu bị sửa tay cũng không làm hỏng phần mềm.
 const flag = (v) => !!v, oneOf = (list) => (v) => (list.includes(v) ? v : undefined), line = (n) => (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), whole = (lo, hi) => (v) => Math.round(clamp(v, lo, hi));
 const OPTIONS = {
-  scoring: flag, liveScore: flag, autoFx: flag, lane: flag, autoSplit: flag, autoGuide: flag, record: flag, fair: flag, even: flag, guest: flag, autoUpdate: flag,
-  level: oneOf(['de', 'vua', 'kho']), findKind: oneOf(KINDS), keepHours: oneOf(KEEPS), roomGB: oneOf(ROOMS), mood: oneOf(['', 'tet', 'noel', 'sinh-nhat']), theme: oneOf(['toi', 'sang']), back: oneOf(Object.keys(BACKS)), light: oneOf(Object.keys(LIGHTS)),
+  scoring: flag, liveScore: flag, autoFx: flag, lane: flag, autoSplit: flag, autoGuide: flag, record: flag, fair: flag, even: flag, guest: flag, autoUpdate: flag, autoExtend: flag,
+  level: oneOf(['de', 'vua', 'kho']), findKind: oneOf(KINDS), keepHours: oneOf(KEEPS), roomGB: oneOf(ROOMS), mood: oneOf(['', 'tet', 'noel', 'sinh-nhat']), theme: oneOf(['toi', 'sang', 'may']), lang: oneOf(['vi', 'en']), back: oneOf(Object.keys(BACKS)), light: oneOf(Object.keys(LIGHTS)),
   fxVolume: whole(0, 100), lag: whole(0, 500), ticker: line(200), speaker: line(120), wall: (v) => (/^([\w-]{11})?$/.test(v) ? v : undefined), pin: (v) => (/^(\d{4,8})?$/.test(v) ? v : undefined),
 };
 const cleanOptions = (o) => Object.fromEntries(Object.entries(OPTIONS).filter(([k]) => Object.hasOwn(o, k)).map(([k, clean]) => [k, clean(o[k])]).filter(([, v]) => v !== undefined));
@@ -845,10 +853,10 @@ function sendOptions() {
 // Thanh tiêu đề và ba nút của cửa sổ theo màu của giao diện đang chọn.
 let dressed = '';
 function dressWindow() {
-  const look = [settings.theme, settings.back, settings.light].join();
-  if (dressed === look) return;
-  dressed = look; nativeTheme.themeSource = settings.theme === 'sang' ? 'light' : 'dark';
-  try { win.setTitleBarOverlay({ ...barColors(settings), height: BAR }); } catch (e) { log('chưa đổi được màu thanh tiêu đề', { message: e.message }); }
+  const look = lookNow(), key = `${look.theme} ${look.nen}`;
+  if (dressed === key) return;
+  dressed = key; pushState({ look });
+  try { win.setTitleBarOverlay({ ...barColors(look), height: BAR }); } catch (e) { log('chưa đổi được màu thanh tiêu đề', { message: e.message }); }
 }
 
 // ---------- Chỗ lưu bài đã tải ----------
@@ -870,19 +878,19 @@ const showStore = (more = {}) => pushState({ store: { ...state.store, own: state
 function findStore() {
   if (!settings.store || SELFTEST) return { path: homeStore(), missing: false };
   if (place.usable(settings.store)) return { path: settings.store, missing: false };
-  state.message = `Không mở được thư mục lưu bài ${settings.store}. Có thể ổ đĩa chưa cắm. Bài mới được lưu tạm vào ổ hệ thống, cắm lại ổ rồi mở lại KaraPC là dùng tiếp như cũ.`;
+  state.message = tr`Không mở được thư mục lưu bài ${settings.store}. Có thể ổ đĩa chưa cắm. Bài mới được lưu tạm vào ổ hệ thống, cắm lại ổ rồi mở lại KaraPC là dùng tiếp như cũ.`;
   log('không thấy thư mục lưu bài', {});
   return { path: homeStore(), missing: true };
 }
 async function moveStore(to) {
   const from = state.store.path;
-  if (state.now || loaded) throw new Error('Hãy đổi thư mục khi không có bài nào đang phát.');
-  if (state.store.moving !== null) throw new Error('Đang chuyển các bài, chờ xong nhé.');
+  if (state.now || loaded) throw new Error(tr('Hãy đổi thư mục khi không có bài nào đang phát.'));
+  if (state.store.moving !== null) throw new Error(tr('Đang chuyển các bài, chờ xong nhé.'));
   showStore({ moving: 0 });
   try {
     for (const x of [downloader, splitter, converter]) x.stopAll();
     partner.keepOnly(new Set());
-    for (let i = 0; ![downloader, splitter, partner, converter].every((x) => !x.idle || x.idle()); i++) { if (i > 100) throw new Error('Còn việc chưa dừng được. Hãy thử lại sau ít giây.'); await wait(200); }
+    for (let i = 0; ![downloader, splitter, partner, converter].every((x) => !x.idle || x.idle()); i++) { if (i > 100) throw new Error(tr('Còn việc chưa dừng được. Hãy thử lại sau ít giây.')); await wait(200); }
     let last = 0;
     const { clean } = await place.move(from, to, { onProgress: (percent) => { if (percent === last) return; last = percent; showStore({ moving: percent }); } });
     saveSettings({ store: to === homeStore() ? '' : to });
@@ -908,7 +916,7 @@ function registerIpc() {
   // Chỉ nhận lệnh từ trang của chính phần mềm, không nhận từ khung YouTube.
   const trusted = (e) => e.senderFrame && e.senderFrame.parent === null && e.senderFrame.url.startsWith(origin);
   const handle = (ch, fn) => ipcMain.handle(ch, async (e, ...a) => {
-    if (!trusted(e)) return { error: 'Không được phép.' };
+    if (!trusted(e)) return { error: tr('Không được phép.') };
     try { return (await fn(...a)) ?? {}; } catch (err) { return { error: err.message }; }
   });
   const listen = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (trusted(e)) fn(...a); });
@@ -930,7 +938,7 @@ function registerIpc() {
   handle('lists-of', (pick) => { const on = library.inLists(chosen(pick)); return { lists: library.lists().map((l) => ({ ...l, on: on.includes(l.id) })) }; });
   handle('top', (kind) => ({ rows: library.top(kind === 'bai' ? 'bai' : 'nguoi') }));
   handle('open-folder', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Chọn thư mục nhạc của bạn', buttonLabel: 'Mở thư mục', properties: ['openDirectory'], ...(settings.folder && { defaultPath: settings.folder }) });
+    const r = await dialog.showOpenDialog(win, { title: tr('Chọn thư mục nhạc của bạn'), buttonLabel: tr('Mở thư mục'), properties: ['openDirectory'], ...(settings.folder && { defaultPath: settings.folder }) });
     if (r.canceled) return { canceled: true };
     saveSettings({ folder: r.filePaths[0] });
     await folder.open(settings.folder);
@@ -938,26 +946,27 @@ function registerIpc() {
   });
   handle('backup', async () => {
     const day = new Date(), name = `KaraPC ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}.karapc`;
-    const r = await dialog.showSaveDialog(win, { title: 'Lưu bản sao', defaultPath: path.join(app.getPath('documents'), name), filters: BACKUP });
+    const r = await dialog.showSaveDialog(win, { title: tr('Lưu bản sao'), defaultPath: path.join(app.getPath('documents'), name), filters: backupFile() });
     if (r.canceled) return { canceled: true };
     fs.writeFileSync(r.filePath, backup.pack(settings, library));
     return { file: r.filePath };
   });
   handle('restore', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Chọn file sao lưu', defaultPath: app.getPath('documents'), properties: ['openFile'], filters: BACKUP });
+    const r = await dialog.showOpenDialog(win, { title: tr('Chọn file sao lưu'), defaultPath: app.getPath('documents'), properties: ['openFile'], filters: backupFile() });
     if (r.canceled) return { canceled: true };
-    if (fs.statSync(r.filePaths[0]).size > 50e6) throw new Error('Đây không phải file sao lưu của KaraPC, hoặc file đã hỏng.');
+    if (fs.statSync(r.filePaths[0]).size > 50e6) throw new Error(tr('Đây không phải file sao lưu của KaraPC, hoặc file đã hỏng.'));
     return restore(fs.readFileSync(r.filePaths[0], 'utf8'));
   });
   handle('options', (o) => {
-    if (o.pin !== undefined && !/^(\d{4,8})?$/.test(String(o.pin).trim())) throw new Error('Mã PIN gồm 4 đến 8 chữ số.');
-    if (o.guest && !(o.pin ?? settings.pin)) throw new Error('Hãy đặt mã PIN trước.');
+    if (o.pin !== undefined && !/^(\d{4,8})?$/.test(String(o.pin).trim())) throw new Error(tr('Mã PIN gồm 4 đến 8 chữ số.'));
+    if (o.guest && !(o.pin ?? settings.pin)) throw new Error(tr('Hãy đặt mã PIN trước.'));
     if (o.pin === '') o.guest = false;
     if (o.wall !== undefined) {
       const text = String(o.wall).trim(), item = text && parseLink(text);
-      if (text && item?.type !== 'youtube') throw new Error('Hãy dán link của một video YouTube.');
+      if (text && item?.type !== 'youtube') throw new Error(tr('Hãy dán link của một video YouTube.'));
       o.wall = text ? item.id : '';
     }
+    if (o.lang !== undefined && o.lang !== getLang() && state.now) throw new Error(tr('Hãy đổi ngôn ngữ khi không có bài nào đang phát.'));
     const next = cleanOptions(typeof o.pin === 'string' ? { ...o, pin: o.pin.trim() } : o);
     if ((next.keepHours !== undefined || next.roomGB !== undefined) && !o.sure) {
       const lose = shelf.preview({ keep: next.keepHours ?? settings.keepHours, room: next.roomGB ?? settings.roomGB });
@@ -970,19 +979,20 @@ function registerIpc() {
     if (o.scoring === false) live = null; else if (o.scoring && state.now) hearMusic(state.now);
     if (o.scoring || o.autoGuide) { guideNow(); learnAhead(); }
     sendOptions();
+    if (next.lang) setTimeout(() => speak(next.lang), 0);
     if (o.keepHours !== undefined || o.roomGB !== undefined) return tidyVideos();
   });
   handle('score-name', (n, by) => { library.nameScore(+n, by); pushBoard(); });
   handle('score-remove', (n) => { library.removeScore(+n); pushBoard(); });
-  handle('duel', (o) => { if (o?.stop) duel.stop(); else if (o?.swap) duel.swap(); else { if (!settings.scoring) throw new Error('Bật chấm điểm trong thẻ Điểm rồi mới thi được.'); duel.start(o || {}); learnAhead(); } });
+  handle('duel', (o) => { if (o?.stop) duel.stop(); else if (o?.swap) duel.swap(); else { if (!settings.scoring) throw new Error(tr('Bật chấm điểm trong thẻ Điểm rồi mới thi được.')); duel.start(o || {}); learnAhead(); } });
   handle('record-begin', ({ round, rate }) => {
-    if (!settings.record || !state.now || round !== state.round) throw new Error('Không thu bài này.');
-    if (lowDisk()) throw new Error('Ổ đĩa sắp đầy nên không thu âm được.');
-    return { id: recordings.begin({ title: state.now.title, by: duel.on() ? (duel.kind() === 'chung' ? duel.names().join(' và ') : duel.names()[duel.side()]) : state.now.by, rate }) };
+    if (!settings.record || !state.now || round !== state.round) throw new Error(tr('Không thu bài này.'));
+    if (lowDisk()) throw new Error(tr('Ổ đĩa sắp đầy nên không thu âm được.'));
+    return { id: recordings.begin({ title: state.now.title, by: duel.on() ? (duel.kind() === 'chung' ? duel.names().join(tr(' và ')) : duel.names()[duel.side()]) : state.now.by, rate }) };
   });
   listen('record-chunk', (id, data) => recordings.chunk(id, data));
   listen('record-end', (id) => recordings.end(id));
-  handle('record-open', (id) => { const r = recordings.open(id); if (!r) throw new Error('Không còn bản thu này.'); return { url: server.addMedia(r.file), gain: r.gain }; });
+  handle('record-open', (id) => { const r = recordings.open(id); if (!r) throw new Error(tr('Không còn bản thu này.')); return { url: server.addMedia(r.file), gain: r.gain }; });
   handle('record-save', async (id, set) => {
     const mix = { voice: clamp(set?.voice, 0, 3), music: clamp(set?.music, 0, 2), lag: clamp(set?.lag, -1, 1) }, { name, code } = await recordings.mix(id, mix);
     saveSettings({ mix });
@@ -992,26 +1002,26 @@ function registerIpc() {
   handle('record-folder', () => { fs.mkdirSync(recordings.folder, { recursive: true }); return shell.openPath(recordings.folder).then(() => {}); });
   handle('sound-folder', () => shell.openPath(sounds.folder).then(() => {}));
   handle('open-file', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Chọn video karaoke', properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Video và nhạc', extensions: [...VIDEO, ...AUDIO] }, { name: 'Mọi file', extensions: ['*'] }] });
+    const r = await dialog.showOpenDialog(win, { title: tr('Chọn video karaoke'), properties: ['openFile', 'multiSelections'],
+      filters: [{ name: tr('Video và nhạc'), extensions: [...VIDEO, ...AUDIO] }, { name: tr('Mọi file'), extensions: ['*'] }] });
     for (const f of r.canceled ? [] : r.filePaths) addSong({ type: 'file', url: f, title: path.basename(f, path.extname(f)) });
   });
   handle('store-pick', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Chọn thư mục lưu bài đã tải', buttonLabel: 'Chọn thư mục này', properties: ['openDirectory', 'createDirectory'], defaultPath: state.store.path });
+    const r = await dialog.showOpenDialog(win, { title: tr('Chọn thư mục lưu bài đã tải'), buttonLabel: tr('Chọn thư mục này'), properties: ['openDirectory', 'createDirectory'], defaultPath: state.store.path });
     return r.canceled ? { canceled: true } : askMove(place.inside(r.filePaths[0]));
   });
   handle('store-home', () => { if (state.store.missing) { saveSettings({ store: '' }); showStore({ missing: false }); return { same: true }; } return askMove(homeStore()); }); // ổ cũ không còn: bỏ luôn, dùng chỗ mặc định
-  handle('store-move', () => { if (!wished) throw new Error('Hãy chọn thư mục trước.'); const to = wished; wished = null; return moveStore(to).then(() => {}); });
+  handle('store-move', () => { if (!wished) throw new Error(tr('Hãy chọn thư mục trước.')); const to = wished; wished = null; return moveStore(to).then(() => {}); });
   handle('store-open', () => shell.openPath(state.store.path).then(() => {}));
-  handle('open-page', (name) => { const url = Object.hasOwn(PAGES, String(name)) && PAGES[name]; if (!/^https:\/\//.test(url || '')) throw new Error('Không có trang này.'); return shell.openExternal(url); });
-  handle('licenses', () => shell.openPath(path.join(__dirname, 'LICENSES.txt')).then((bad) => { if (bad) throw new Error('Không mở được file giấy phép.'); }));
+  handle('open-page', (name) => { const url = Object.hasOwn(PAGES, String(name)) && PAGES[name]; if (!/^https:\/\//.test(url || '')) throw new Error(tr('Không có trang này.')); return shell.openExternal(url); });
+  handle('licenses', () => shell.openPath(path.join(__dirname, 'LICENSES.txt')).then((bad) => { if (bad) throw new Error(tr('Không mở được file giấy phép.')); }));
   handle('latest', () => updater.check(true).then(({ version, newer }) => ({ version, newer })));
   handle('update-now', () => {
-    if (status.state === 'playing') throw new Error('Đang hát. Hãy bấm lại khi hát xong bài này.');
-    if (!updater.pending()) throw new Error('Bản mới chưa tải xong.');
+    if (status.state === 'playing') throw new Error(tr('Đang hát. Hãy bấm lại khi hát xong bài này.'));
+    if (!updater.pending()) throw new Error(tr('Bản mới chưa tải xong.'));
     comeBack = true; setTimeout(() => win.close(), 50);
   });
-  handle('copy-details', () => { clipboard.writeText([`KaraPC ${about.version}`, `Windows ${process.getSystemVersion()}`, `Electron ${process.versions.electron}`, `CPU ${os.cpus()[0]?.model.trim()}, ${os.cpus().length} luồng, RAM ${Math.round(os.totalmem() / 2 ** 30)} GB`, `Tách giọng bằng ${settings.splitWith || 'chưa dùng'}`].join('\n')); });
+  handle('copy-details', () => { clipboard.writeText([`KaraPC ${about.version}`, `Windows ${process.getSystemVersion()}`, `Electron ${process.versions.electron}`, tr`CPU ${os.cpus()[0]?.model.trim()}, ${os.cpus().length} luồng, RAM ${Math.round(os.totalmem() / 2 ** 30)} GB`, tr`Tách giọng bằng ${settings.splitWith || tr('chưa dùng')}`].join('\n')); });
   handle('act', (cmd) => act(cmd));
   // Cho bảng điều khiển xem lại hình đang chiếu. Mã này chỉ bảng điều khiển dùng được và hết hạn sau 10 giây.
   // Trình duyệt chỉ cho xin nghe lại nhạc ngay sau một lần bấm, mà bản thu thì tự bắt đầu theo bài.
@@ -1060,16 +1070,16 @@ function registerIpc() {
 // Báo trước sẽ chuyển bao nhiêu bài đi đâu, người dùng đồng ý mới làm.
 function askMove(to) {
   if (to === state.store.path) return { same: true };
-  if (to !== homeStore() && !place.usable(to)) throw new Error('Không ghi được vào thư mục này. Hãy chọn thư mục khác.');
+  if (to !== homeStore() && !place.usable(to)) throw new Error(tr('Không ghi được vào thư mục này. Hãy chọn thư mục khác.'));
   wished = to;
   return { to, ...shelf.summary() };
 }
-const BACKUP = [{ name: 'Bản sao KaraPC', extensions: ['karapc'] }];
+const backupFile = () => [{ name: tr('Bản sao KaraPC'), extensions: ['karapc'] }];
 // Khôi phục: cài đặt lấy theo file, còn bài, danh sách và điểm thì gộp thêm vào những gì đang có.
 function restore(text) {
   const data = backup.unpack(text), count = () => ({ songs: library.list('sung', '', 1e5).length, lists: library.lists().length, scores: library.board(0, 1e5).length }), before = count();
-  // Thời gian giữ và dung lượng trong file có thể làm mất bài đang có trên máy, nên để nguyên mức hiện tại.
-  const { keepHours: _k, roomGB: _r, ...next } = cleanOptions(data.settings);
+  // Thời gian giữ và dung lượng trong file có thể làm mất bài đang có trên máy, nên để nguyên mức hiện tại. Ngôn ngữ cũng giữ như đang dùng.
+  const { keepHours: _k, roomGB: _r, lang: _l, ...next } = cleanOptions(data.settings);
   saveSettings({ ...next, ...(typeof data.settings.folder === 'string' && !settings.folder && { folder: data.settings.folder }) });
   library.merge(data.library);
   sendOptions(); showLists(); pushBoard();
@@ -1103,22 +1113,45 @@ function onStageStatus(s) {
   if (changed && s.state === 'ended') endSong();
   if (changed && s.state === 'error') {
     // Bài lỗi không được làm dừng cả buổi hát.
-    pushState({ message: `${s.message || 'Bài này không phát được.'}${queue.list().length ? ' Sẽ chuyển sang bài tiếp theo.' : ''}` });
+    pushState({ message: `${s.message || tr('Bài này không phát được.')}${queue.list().length ? tr(' Sẽ chuyển sang bài tiếp theo.') : ''}` });
     const mine = turn;
     if (queue.list().length) nextTimer = setTimeout(() => { if (turn === mine) playNext(); }, 4000);
   }
   if (changed && s.state === 'playing') fillAhead();
 }
 
+// Hai trang của phần mềm, và mọi thứ chúng cần biết ngay khi vừa mở.
+async function openPages() { for (const [view, name] of [[stage, 'stage'], [control, 'control']]) await view.webContents.loadURL(`${origin}/ui/${name}.html`); }
+async function showAll() {
+  await phoneState();
+  pushState({ ...displayState(), videos: shelf.summary(), sounds: sounds.list(), recordings: recordings.list(), lists: library.lists() });
+  pushBoard();
+  showStore();
+  sendOptions();
+  sendInfo();
+  toStage({ name: 'duel', duel: duel.view() });
+  toStage({ name: 'idle', turn });
+}
+// Đổi ngôn ngữ: mở lại hai trang bằng tiếng mới, trang trên điện thoại tự mở lại khi thấy ngôn ngữ đã khác.
+async function speak(lang) {
+  if (lang === getLang()) return;
+  setLang(lang); state.message = ''; log('đổi ngôn ngữ', { lang });
+  await openPages(); await showAll();
+}
+
 app.whenReady().then(async () => {
   settingsBook = openStore(settingsFile(), { onError: (e) => log('không lưu được cài đặt', { message: e.message }) });
   settings = settingsBook.value || {};
+  // Máy đang dùng bản chưa có lựa chọn ngôn ngữ thì giữ tiếng Việt. Máy mới cài thì theo Windows.
+  settings.lang ??= Object.keys(settings).length ? 'vi' : guess(app.getPreferredSystemLanguages(), app.getLocaleCountryCode());
+  if (SELFTEST) settings.lang = (process.argv.find((a) => a.startsWith('--selftest-lang=')) || '=vi').split('=')[1];
+  setLang(settings.lang);
   // Không chắc bạn đã chọn mức nào thì không tự xóa bài nào, tới khi bạn chọn lại.
-  if (!settingsBook.sure) { Object.assign(settings, { keepHours: 0, roomGB: 0 }); state.message = 'File cài đặt bị hỏng nên phần mềm tạm không tự xóa bài đã tải. Hãy xem lại mục Bài đã tải ở thẻ Cài đặt.'; log('file cài đặt không đọc được', {}); }
+  if (!settingsBook.sure) { Object.assign(settings, { keepHours: 0, roomGB: 0 }); state.message = tr('File cài đặt bị hỏng nên phần mềm tạm không tự xóa bài đã tải. Hãy xem lại mục Bài đã tải ở thẻ Cài đặt.'); log('file cài đặt không đọc được', {}); }
   // Mã QR đổi sau mỗi buổi, nhưng giữ nguyên khi chỉ mở lại phần mềm giữa buổi.
   const same = settings.token && Date.now() - settings.tokenAt < HOURS_12;
   if (settings.liveScore === undefined && settings.scoring === false) settings.scoring = true; // bản cũ chỉ có một nút cho cả hai việc: tắt nó là không muốn thấy điểm lúc đang hát
-  saveSettings({ scoring: true, liveScore: false, level: 'de', autoFx: true, fxVolume: 80, lane: true, autoSplit: false, autoGuide: true, voiceLevel: 0, record: false, mix: null, findKind: 'karaoke', wall: WALL, keepHours: 24, roomGB: 20, folder: '', store: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', back: 'den', light: 'giay', guest: false, pin: '', autoUpdate: true, ...settings, tokenAt: Date.now(), ...(same ? {} : { token: newToken() }), sessionAt: (same && settings.sessionAt) || Date.now(), ...(SELFTEST || settings.keepFrom ? {} : { keepFrom: Date.now() }) }); // keepFrom: lần đầu mở bản có cài đặt thời gian giữ, để các bài tải từ trước không mất ngay khi bạn chưa kịp chọn
+  saveSettings({ scoring: true, liveScore: false, level: 'de', autoFx: true, fxVolume: 80, lane: true, autoSplit: false, autoGuide: true, voiceLevel: 0, record: false, mix: null, findKind: 'karaoke', wall: WALL, keepHours: 24, roomGB: 20, folder: '', store: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', back: 'den', light: 'giay', guest: false, pin: '', autoUpdate: true, autoExtend: true, ...settings, tokenAt: Date.now(), ...(same ? {} : { token: newToken() }), sessionAt: (same && settings.sessionAt) || Date.now(), ...(SELFTEST || settings.keepFrom ? {} : { keepFrom: Date.now() }) }); // keepFrom: lần đầu mở bản có cài đặt thời gian giữ, để các bài tải từ trước không mất ngay khi bạn chưa kịp chọn
   if (SELFTEST) { kept = { ...settings }; Object.assign(settings, { scoring: true, liveScore: true, level: 'vua', autoFx: true, lane: true, autoSplit: false, record: false, mix: null, folder: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', guest: false, pin: '' }); }
 
   server = createServer(__dirname);
@@ -1128,9 +1161,9 @@ app.whenReady().then(async () => {
   const onProgress = (p) => {
     if (Date.now() - lastPush < 300) return;
     lastPush = Date.now();
-    state.setup = p.step === 'tools' && /tách giọng/.test(p.label) ? `Đang tải ${p.label} ${Math.round(p.percent)}%` : '';
-    if (state.download?.label === CHANGING && state.now) state.download = { label: CHANGING, percent: converter.progress(library.keyOf(state.now)) };
-    if (p.step === 'tools' && state.download) state.download = { label: `Lần đầu chạy: đang tải công cụ ${p.label}`, percent: Math.round(p.percent) };
+    state.setup = p.step === 'tools' && [tr('bộ tách giọng'), tr('mô hình tách giọng')].includes(p.label) ? tr`Đang tải ${p.label} ${Math.round(p.percent)}%` : '';
+    if (state.download?.label === tr(CHANGING) && state.now) state.download = { label: tr(CHANGING), percent: converter.progress(library.keyOf(state.now)) };
+    if (p.step === 'tools' && state.download) state.download = { label: tr`Lần đầu chạy: đang tải công cụ ${p.label}`, percent: Math.round(p.percent) };
     pushState();
   };
   const test = SELFTEST ? require('./test/tu-kiem-tra') : null;
@@ -1171,8 +1204,9 @@ app.whenReady().then(async () => {
     cb({ requestHeaders: d.requestHeaders });
   });
 
-  win = new BaseWindow({ width: 1280, height: 820, minWidth: 1020, minHeight: 680, title: 'KaraPC', icon: LOGO, backgroundColor: barColors(settings).color, autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: { ...barColors(settings), height: BAR } });
+  win = new BaseWindow({ width: 1280, height: 820, minWidth: 1020, minHeight: 680, title: 'KaraPC', icon: LOGO, backgroundColor: barColors(lookNow()).color, autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: { ...barColors(lookNow()), height: BAR } });
   nameWindow(win); dressWindow();
+  nativeTheme.on('updated', dressWindow); // Windows đổi sáng, tối
   if (!app.isPackaged) makeShortcut();
   control = makeView();
   stage = makeView();
@@ -1191,6 +1225,7 @@ app.whenReady().then(async () => {
   win.on('closed', () => { splitter.stopAll(); converter.stopAll(); if (!leaving && (settings.autoUpdate || comeBack)) updater.install({ reopen: comeBack }); app.exit(process.exitCode || 0); });
   fit();
   placeStage();
+  if (!test && settings.autoExtend && displayState().stageTarget) setMode('extend', 'mở phần mềm').catch((e) => log('chưa chiếu được ra màn hình ngoài', { message: e.message })); // có màn hình ngoài thì chiếu luôn
 
   screen.on('display-added', () => { log('cắm màn hình', {}); pushState(displayState()); });
   screen.on('display-removed', (_e, d) => {
@@ -1199,20 +1234,13 @@ app.whenReady().then(async () => {
     pushState(displayState());
   });
 
-  await stage.webContents.loadURL(`${origin}/ui/stage.html`);
-  await control.webContents.loadURL(`${origin}/ui/control.html`);
+  await openPages();
 
   remote = createRemote({ root: __dirname, token: settings.token, pin: settings.pin, guestMode: () => !!settings.guest, snapshot: phoneSnapshot, act, search: (q, kind) => phoneSearch(q, KINDS.includes(kind) ? kind : undefined), suggest: (q) => suggest(q), library: (kind, text) => openList(kind, text), shared: (code) => recordings.shared(code),
     onPhones: (count) => { state.phone.count = count; pushState(); } });
   try { state.phone.port = await remote.listen(47822); } catch (e) { log('không mở được cổng cho điện thoại', { message: e.message }); }
-  await phoneState();
+  await showAll();
   setInterval(phoneState, 60 * 1000); // Wi-Fi đổi địa chỉ thì mã QR cũng đổi theo
-  pushState({ ...displayState(), videos: shelf.summary(), sounds: sounds.list(), recordings: recordings.list(), lists: library.lists() });
-  pushBoard();
-  showStore();
-  sendOptions();
-  sendInfo();
-  toStage({ name: 'idle', turn });
   log('khởi động', { displays: state.displays });
   if (test) {
     const before = new Set(shelf.list().map((x) => x.key));

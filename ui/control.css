@@ -79,9 +79,9 @@ main { grid-area: main; min-height: 0; }
 .songs li { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 9px 6px; align-content: start; }
 .shot { grid-column: 1 / -1; position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--hole); }
 .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.shot > span { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .82); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.shot > span { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .82); color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .shot > .star { position: absolute; top: 6px; right: 6px; width: 36px; min-height: 36px; border-radius: 50%; background: rgb(0 0 0 / .62); color: #fff; }
-.shot > .now { position: absolute; left: 6px; bottom: 6px; min-height: 34px; padding: 0 12px 0 9px; background: rgb(0 0 0 / .82); font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .12s; }
+.shot > .now { position: absolute; left: 6px; bottom: 6px; min-height: 34px; padding: 0 12px 0 9px; background: rgb(0 0 0 / .82); color: #fff; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .12s; }
 .shot > .now .i { width: 16px; height: 16px; }
 .songs li:hover .now, .shot > .now:focus-visible { opacity: 1; }
 .songs .text { min-width: 0; display: grid; gap: 3px; align-content: start; }
@@ -92,6 +92,7 @@ main { grid-area: main; min-height: 0; }
 .add.done { background: var(--good); color: #06210c; }
 .star { padding: 0; color: var(--muted); }
 .star.on .i { fill: var(--gold); color: var(--gold); }
+.shot > .star.on .i { fill: #ffb91a; color: #ffb91a; }
 #shelf { margin-top: 14px; justify-content: space-between; color: var(--muted); }
 #shelf button { min-height: 36px; padding: 0 14px 0 11px; color: var(--text); }
 #filesBar { position: sticky; top: -18px; z-index: 2; margin-top: 8px; padding: 10px 0; background: var(--bg); }

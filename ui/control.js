@@ -1,3 +1,4 @@
+import { tr, views, decimal, lang } from './lang.js';
 import { detectPitch, hzToMidi, noteName, rmsDb, summarize } from '/lib/pitch.mjs';
 import { LEVELS, PARTS, comment, createScorer, toScore } from '/lib/score.mjs';
 import { drawQr } from './qr.js';
@@ -8,7 +9,6 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 
 dress();
-const views = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} T` : n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} Tr` : n >= 1e3 ? `${Math.round(n / 1e3)} N` : String(n)).replace('.', ',') + ' lượt xem';
 
 // Chỉ vẽ lại danh sách chọn khi nó đổi, để danh sách đang mở không tự đóng.
 function fill(select, options) {
@@ -23,7 +23,7 @@ const TABS = ['songs', 'score', 'duel', 'record', 'cheer', 'phone', 'sound', 'ab
 function openTab(id) { enlarge(false); for (const t of TABS) { $(t).hidden = t !== id; $('tab-' + t).setAttribute('aria-selected', t === id); } }
 for (const id of TABS) $('tab-' + id).onclick = () => openTab(id);
 // Phóng to hình khi hát ngay trên màn hình này.
-function enlarge(on) { document.body.classList.toggle('big', on); $('big').setAttribute('aria-pressed', on); $('big').title = $('big').ariaLabel = on ? 'Thu nhỏ hình' : 'Phóng to hình'; setIcon($('big'), on ? 'minimize-2' : 'maximize-2'); }
+function enlarge(on) { document.body.classList.toggle('big', on); $('big').setAttribute('aria-pressed', on); $('big').title = $('big').ariaLabel = on ? tr('Thu nhỏ hình') : tr('Phóng to hình'); setIcon($('big'), on ? 'minimize-2' : 'maximize-2'); }
 $('big').onclick = () => enlarge(!document.body.classList.contains('big'));
 
 // ---------- Điều khiển bài đang hát ----------
@@ -52,8 +52,8 @@ new ResizeObserver(sendRect).observe($('slot'));
 addEventListener('resize', sendRect);
 
 // ---------- Bảng chọn nhanh tiếng và hình cổ vũ ----------
-const SOUNDS = [['applause', 'Vỗ tay', 'hand'], ['cheer', 'Hò reo', 'megaphone'], ['whistle', 'Huýt sáo', 'wind'], ['drum', 'Trống', 'drum'], ['horn', 'Kèn', 'volume-2'], ['trombone', 'Chê vui', 'frown']];
-const VISUALS = [['confetti', 'Tung hoa', 'party-popper'], ['fireworks', 'Pháo hoa', 'sparkles'], ['hearts', 'Tim bay', 'heart'], ['balloons', 'Bóng bay', 'balloon']];
+const SOUNDS = [['applause', tr('Vỗ tay'), 'hand'], ['cheer', tr('Hò reo'), 'megaphone'], ['whistle', tr('Huýt sáo'), 'wind'], ['drum', tr('Trống'), 'drum'], ['horn', tr('Kèn'), 'volume-2'], ['trombone', tr('Chê vui'), 'frown']];
+const VISUALS = [['confetti', tr('Tung hoa'), 'party-popper'], ['fireworks', tr('Pháo hoa'), 'sparkles'], ['hearts', tr('Tim bay'), 'heart'], ['balloons', tr('Bóng bay'), 'balloon']];
 let quick = null, quickKey = ''; // quick: bảng đang mở, 'sounds' hoặc 'visuals'
 function openQuick(which) {
   quick = which === quick ? null : which; quickKey = '';
@@ -66,12 +66,12 @@ function showQuick() {
   if (!quick || !state) return;
   const own = quick === 'sounds' ? state.sounds : [], key = JSON.stringify([quick, own, state.visual]); if (key === quickKey) return;
   quickKey = key;
-  $('quickTitle').textContent = quick === 'sounds' ? 'Âm thanh cổ vũ' : 'Hiệu ứng trên màn chiếu';
+  $('quickTitle').textContent = quick === 'sounds' ? tr('Âm thanh cổ vũ') : tr('Hiệu ứng trên màn chiếu');
   $('quickList').replaceChildren(...(quick === 'sounds' ? SOUNDS : VISUALS).map(([name, label, picture]) => {
-    const n = KEYS.indexOf(name) + 1, b = el('button', { title: n ? `Phím ${n}` : '', disabled: quick === 'visuals' && !state.visual }, icon(picture), el('span', { textContent: label }), ...(n ? [el('kbd', { textContent: n })] : []));
+    const n = KEYS.indexOf(name) + 1, b = el('button', { title: n ? tr`Phím ${n}` : '', disabled: quick === 'visuals' && !state.visual }, icon(picture), el('span', { textContent: label }), ...(n ? [el('kbd', { textContent: n })] : []));
     b.dataset.effect = name; return b;
   }), ...own.map((x) => { const b = el('button', { title: x.label }, icon(x.image ? 'image' : 'music'), el('span', { textContent: x.label })); b.dataset.effect = x.name; return b; }));
-  $('quickNote').textContent = quick === 'visuals' && !state.visual ? 'Bài này đang phát bằng YouTube nên chưa hiện được hình.' : '';
+  $('quickNote').textContent = quick === 'visuals' && !state.visual ? tr('Bài này đang phát bằng YouTube nên chưa hiện được hình.') : '';
 }
 for (const k of ['sounds', 'visuals']) $(`${k}Key`).onclick = () => openQuick(k);
 document.addEventListener('pointerdown', (e) => { if (quick && !e.target.closest('#quick, #soundsKey, #visualsKey')) openQuick(null); });
@@ -137,13 +137,13 @@ async function find(text) {
   if (!text) return;
   const mine = ++asked, link = /^https?:/i.test(text);
   closeSuggest(); openTab('songs'); openList(null); showResults([]);
-  say(link ? 'Đang đọc link...' : 'Đang tìm trên YouTube...');
+  say(link ? tr('Đang đọc link...') : tr('Đang tìm trên YouTube...'));
   const r = await kara.find(text, findKind);
   if (mine !== asked) return;
-  if (r.error) { say(link ? r.error : `Chưa tìm được. ${r.error}`, true); return; }
-  if (r.added) { $('query').value = ''; typed(); openList('home'); say('Đã thêm vào danh sách đã chọn.'); return; }
+  if (r.error) { say(link ? r.error : tr`Chưa tìm được. ${r.error}`, true); return; }
+  if (r.added) { $('query').value = ''; typed(); openList('home'); say(tr('Đã thêm vào danh sách đã chọn.')); return; }
   showResults(r.songs);
-  say(r.songs.length ? '' : 'Không thấy bài nào. Thử gõ ngắn hơn hoặc thêm tên ca sĩ.');
+  say(r.songs.length ? '' : tr('Không thấy bài nào. Thử gõ ngắn hơn hoặc thêm tên ca sĩ.'));
 }
 $('find').addEventListener('submit', (e) => { e.preventDefault(); find($('query').value); });
 $('findKind').onclick = (e) => {
@@ -154,23 +154,23 @@ $('findKind').onclick = (e) => {
   if (kind === null && $('query').value.trim()) find($('query').value); // đang xem kết quả thì tìm lại theo loại mới
 };
 const search = (text) => { $('query').value = text; typed(); find(text); };
-$('genres').append(...GENRES.map(([name, color]) => { const b = el('button', { textContent: name, onclick: () => search(name) }); b.style.setProperty('--c', color); return b; }));
+$('genres').append(...GENRES.map(([name, color]) => { const b = el('button', { textContent: tr(name), onclick: () => search(name) }); b.style.setProperty('--c', color); return b; }));
 $('singers').append(...SINGERS.map((name) => el('button', { textContent: name, onclick: () => search(name) })));
-const NONE = { folder: 'Trong thư mục này không có video hay nhạc.', favorite: 'Chưa có bài yêu thích. Bấm ngôi sao ở một bài để thêm.', sung: 'Chưa có bài nào đã hát.', saved: 'Chưa có bài nào đã tải. Bài bạn chọn sẽ được tải về và hiện ở đây.' };
+const NONE = { folder: tr('Trong thư mục này không có video hay nhạc.'), favorite: tr('Chưa có bài yêu thích. Bấm ngôi sao ở một bài để thêm.'), sung: tr('Chưa có bài nào đã hát.'), saved: tr('Chưa có bài nào đã tải. Bài bạn chọn sẽ được tải về và hiện ở đây.') };
 // stay: vẽ lại vì danh sách vừa đổi, giữ nguyên chỗ đang xem.
 async function showList(text = '', stay = false, fresh = false) {
   if (kind === 'lists') { asked++; showResults([]); showLists(true); return; }
   if (kind.startsWith('list:') && !showOneList()) { openList('lists'); showList(); return; }
   if (kind === 'folder') showFolder();
-  if (fresh) say('Đang đọc thư mục...');
+  if (fresh) say(tr('Đang đọc thư mục...'));
   const mine = ++asked, k = kind, { songs = [] } = await kara.library(k, text, managing, fresh);
   if (mine !== asked) return;
   const top = $('songs').scrollTop;
   $('files').hidden = !managing; $('shelf').hidden = k !== 'saved' || managing;
   if (managing) { showResults([]); files = songs; showFiles(); } else showResults(songs);
   if (stay) $('songs').scrollTop = top;
-  if (k === 'folder' && (!state.folder.path || state.folder.missing)) { say(state.folder.path ? '' : 'Bấm "Mở thư mục" rồi chọn thư mục có các bài của bạn. Phần mềm chỉ đọc thư mục đó, kể cả thư mục con, và nhớ cho lần sau.'); return; }
-  if (!stay || !songs.length || k === 'folder') say(songs.length ? (k === 'folder' && !text && state.folder.count > songs.length ? `Đang hiện ${songs.length} bài đầu. Gõ tên bài vào ô tìm để tìm trong cả thư mục.` : '') : text ? 'Không thấy bài nào khớp với chữ đang gõ.' : NONE[k] || 'Danh sách này chưa có bài nào. Bấm nút "Thêm vào danh sách riêng" ở góc hình một bài.');
+  if (k === 'folder' && (!state.folder.path || state.folder.missing)) { say(state.folder.path ? '' : tr('Bấm "Mở thư mục" rồi chọn thư mục có các bài của bạn. Phần mềm chỉ đọc thư mục đó, kể cả thư mục con, và nhớ cho lần sau.')); return; }
+  if (!stay || !songs.length || k === 'folder') say(songs.length ? (k === 'folder' && !text && state.folder.count > songs.length ? tr`Đang hiện ${songs.length} bài đầu. Gõ tên bài vào ô tìm để tìm trong cả thư mục.` : '') : text ? tr('Không thấy bài nào khớp với chữ đang gõ.') : NONE[k] || tr('Danh sách này chưa có bài nào. Bấm nút "Thêm vào danh sách riêng" ở góc hình một bài.'));
 }
 $('lists').onclick = (e) => {
   const k = e.target.closest('button')?.dataset.kind;
@@ -183,7 +183,7 @@ $('lists').onclick = (e) => {
 function showFolder() {
   const f = state.folder;
   $('folderBar').hidden = kind !== 'folder' || !f.path;
-  $('folderText').textContent = f.missing ? `Không mở được ${f.path}. Có thể ổ đĩa chưa cắm hoặc thư mục đã đổi chỗ.` : `${f.path}${f.busy ? ' · đang đọc...' : ` · ${f.count} bài`}`;
+  $('folderText').textContent = f.missing ? tr`Không mở được ${f.path}. Có thể ổ đĩa chưa cắm hoặc thư mục đã đổi chỗ.` : `${f.path}${f.busy ? tr(' · đang đọc...') : tr` · ${f.count} bài`}`;
   $('reread').disabled = f.busy;
 }
 $('openFolder').onclick = async () => {
@@ -202,23 +202,23 @@ function showLists(force) {
   $('myLists').hidden = false;
   if (!force && (key === listsKey || $('listRows').querySelector('input'))) return; // đang sửa tên thì khoan vẽ lại
   listsKey = key;
-  say(all.length ? '' : 'Chưa có danh sách nào. Mỗi người có thể có một danh sách riêng để lần sau chọn nhanh.');
+  say(all.length ? '' : tr('Chưa có danh sách nào. Mỗi người có thể có một danh sách riêng để lần sau chọn nhanh.'));
   $('listRows').replaceChildren(...all.map((l) => {
     const small = (picture, label, onclick) => el('button', { className: 'small', title: label, ariaLabel: `${label}: ${l.name}`, onclick }, icon(picture));
-    const row = el('li', {}, el('button', { className: 'open', onclick: () => { openList(`list:${l.id}`); showList(); } }, el('b', { textContent: l.name }), el('span', { textContent: `${l.count} bài` })),
-      small('plus', 'Thêm cả danh sách vào Đã chọn', () => singList(l.id)),
-      small('pencil', 'Đổi tên', () => { const name = el('input', { type: 'text', value: l.name, maxLength: 40, ariaLabel: 'Tên danh sách', onkeydown: (e) => { if (e.key === 'Enter') name.blur(); if (e.key === 'Escape') { name.value = l.name; name.blur(); } }, onblur: async () => { const v = name.value.trim(); if (v && v !== l.name) await act('list-name', { id: l.id, label: v }); showLists(true); } }); row.replaceChildren(name); name.select(); }),
-      small('trash-2', 'Xóa danh sách', (e) => { const b = e.currentTarget; if (b.dataset.sure) return act('list-drop', { id: l.id }); b.dataset.sure = 1; b.className = 'sure'; b.replaceChildren('Xóa?'); setTimeout(() => showLists(true), 4000); }));
+    const row = el('li', {}, el('button', { className: 'open', onclick: () => { openList(`list:${l.id}`); showList(); } }, el('b', { textContent: l.name }), el('span', { textContent: tr`${l.count} bài` })),
+      small('plus', tr('Thêm cả danh sách vào Đã chọn'), () => singList(l.id)),
+      small('pencil', tr('Đổi tên'), () => { const name = el('input', { type: 'text', value: l.name, maxLength: 40, ariaLabel: tr('Tên danh sách'), onkeydown: (e) => { if (e.key === 'Enter') name.blur(); if (e.key === 'Escape') { name.value = l.name; name.blur(); } }, onblur: async () => { const v = name.value.trim(); if (v && v !== l.name) await act('list-name', { id: l.id, label: v }); showLists(true); } }); row.replaceChildren(name); name.select(); }),
+      small('trash-2', tr('Xóa danh sách'), (e) => { const b = e.currentTarget; if (b.dataset.sure) return act('list-drop', { id: l.id }); b.dataset.sure = 1; b.className = 'sure'; b.replaceChildren(tr('Xóa?')); setTimeout(() => showLists(true), 4000); }));
     return row;
   }));
 }
 function showOneList() {
   const l = state.lists.find((x) => `list:${x.id}` === kind);
   $('oneList').hidden = !l;
-  if (l) { $('listName').textContent = `${l.name} (${l.count} bài)`; $('listSing').disabled = !l.count; }
+  if (l) { $('listName').textContent = tr`${l.name} (${l.count} bài)`; $('listSing').disabled = !l.count; }
   return !!l;
 }
-async function singList(id) { const r = await act('list-sing', { id, by: forWho() }); say(r.error || `Đã thêm ${r.count} bài vào Đã chọn.`, !!r.error); }
+async function singList(id) { const r = await act('list-sing', { id, by: forWho() }); say(r.error || tr`Đã thêm ${r.count} bài vào Đã chọn.`, !!r.error); }
 $('listBack').onclick = () => { openList('lists'); showList(); };
 $('listSing').onclick = () => singList(kind.slice(5));
 $('newList').onsubmit = async (e) => { e.preventDefault(); const r = await act('list-make', { label: $('newListName').value }); say(r.error || '', !!r.error); if (!r.error) { $('newListName').value = ''; openList(`list:${r.id}`); showList(); } };
@@ -226,15 +226,15 @@ $('newList').onsubmit = async (e) => { e.preventDefault(); const r = await act('
 let dialogPick = null;
 async function openDialog(pick, title) {
   dialogPick = pick;
-  $('listDialogTitle').textContent = pick ? 'Thêm vào danh sách' : 'Lưu thành danh sách';
-  $('listSong').textContent = pick ? title : 'Gồm bài đang hát và các bài đã chọn. Trùng tên với danh sách đang có thì thêm vào danh sách đó.';
+  $('listDialogTitle').textContent = pick ? tr('Thêm vào danh sách') : tr('Lưu thành danh sách');
+  $('listSong').textContent = pick ? title : tr('Gồm bài đang hát và các bài đã chọn. Trùng tên với danh sách đang có thì thêm vào danh sách đó.');
   $('listNewName').value = pick ? '' : forWho(); $('listNote').textContent = '';
   await fillDialog();
   if (!$('listDialog').open) $('listDialog').showModal();
 }
 async function fillDialog() {
   const { lists = [] } = dialogPick ? await kara.listsOf(dialogPick) : {};
-  $('listChoice').replaceChildren(...lists.map((l) => el('li', {}, el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: l.on, onchange: async (e) => { const r = await act('list-put', { ...dialogPick, id: l.id, on: e.target.checked }); $('listNote').textContent = r.error || ''; if (r.error) e.target.checked = !e.target.checked; } }), el('span', { textContent: l.name }), el('span', { className: 'muted', textContent: `${l.count} bài`, style: 'flex: none' })))));
+  $('listChoice').replaceChildren(...lists.map((l) => el('li', {}, el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: l.on, onchange: async (e) => { const r = await act('list-put', { ...dialogPick, id: l.id, on: e.target.checked }); $('listNote').textContent = r.error || ''; if (r.error) e.target.checked = !e.target.checked; } }), el('span', { textContent: l.name }), el('span', { className: 'muted', textContent: tr`${l.count} bài`, style: 'flex: none' })))));
 }
 $('listNew').onsubmit = async (e) => {
   e.preventDefault();
@@ -252,17 +252,17 @@ $('saveQueue').onclick = () => openDialog(null);
 // ---------- Xem và xóa bài đã tải ----------
 const picks = new Set(), HOUR = 3600e3, DAY = 24 * HOUR;
 let files = [], shelfKey = '';
-const sizeText = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
+const sizeText = (b) => (b >= 1e9 ? `${decimal((b / 1e9).toFixed(1))} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 function dayText(t) {
   const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DAY), clock = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  return days === 0 ? `${clock} hôm nay` : days === 1 ? `${clock} hôm qua` : `${clock} ngày ${d.getDate()}/${d.getMonth() + 1}`;
+  return days === 0 ? tr`${clock} hôm nay` : days === 1 ? tr`${clock} hôm qua` : tr`${clock} ngày ${lang === 'vi' ? `${d.getDate()}/${d.getMonth() + 1}` : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 }
-const leftText = (until) => { const left = until - Date.now(); return left < HOUR ? 'Sắp tự xóa' : left < 2 * DAY ? `Tự xóa sau ${Math.round(left / HOUR)} giờ` : `Tự xóa sau ${Math.round(left / DAY)} ngày`; };
+const leftText = (until) => { const left = until - Date.now(); return left < HOUR ? tr('Sắp tự xóa') : left < 2 * DAY ? tr`Tự xóa sau ${Math.round(left / HOUR)} giờ` : tr`Tự xóa sau ${Math.round(left / DAY)} ngày`; };
 const ORDER = { new: (a, b) => b.used - a.used, old: (a, b) => a.used - b.used, big: (a, b) => b.bytes - a.bytes, name: (a, b) => a.title.localeCompare(b.title, 'vi') };
 function countPicks() {
   const free = files.filter((f) => !f.busy), on = free.filter((f) => picks.has(f.file));
   $('drop').disabled = !on.length;
-  $('drop').lastElementChild.textContent = on.length ? `Xóa ${on.length} bài (${sizeText(on.reduce((a, f) => a + f.bytes, 0))})` : 'Xóa';
+  $('drop').lastElementChild.textContent = on.length ? tr`Xóa ${on.length} bài (${sizeText(on.reduce((a, f) => a + f.bytes, 0))})` : tr('Xóa');
   $('pickAll').disabled = !free.length;
   $('pickAll').checked = !!on.length && on.length === free.length; $('pickAll').indeterminate = !!on.length && on.length < free.length;
 }
@@ -270,8 +270,8 @@ function showFiles() {
   files.sort(ORDER[$('filesBy').value]);
   for (const x of picks) if (!files.some((f) => f.file === x && !f.busy)) picks.delete(x);
   $('fileList').replaceChildren(...files.map((f) => {
-    const box = el('input', { type: 'checkbox', checked: picks.has(f.file), disabled: f.busy, ariaLabel: `Chọn ${f.title}`, onchange: () => { if (box.checked) picks.add(f.file); else picks.delete(f.file); row.classList.toggle('on', box.checked); countPicks(); } });
-    const facts = [`${f.sung ? 'Hát' : f.video ? 'Tải' : 'Tách giọng'} lúc ${dayText(f.sung ? f.used : f.at)}`, f.singing ? 'Đang phát' : f.busy ? 'Đang chờ hát' : f.until ? leftText(f.until) : '', !f.video ? 'Chỉ còn phần tiếng' : [f.split && 'Đã tách giọng', f.ref && 'Có bản đối chứng'].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+    const box = el('input', { type: 'checkbox', checked: picks.has(f.file), disabled: f.busy, ariaLabel: tr`Chọn ${f.title}`, onchange: () => { if (box.checked) picks.add(f.file); else picks.delete(f.file); row.classList.toggle('on', box.checked); countPicks(); } });
+    const facts = [tr`${f.sung ? tr('Hát') : f.video ? tr('Tải') : tr('Tách giọng')} lúc ${dayText(f.sung ? f.used : f.at)}`, f.singing ? tr('Đang phát') : f.busy ? tr('Đang chờ hát') : f.until ? leftText(f.until) : '', !f.video ? tr('Chỉ còn phần tiếng') : [f.split && tr('Đã tách giọng'), f.ref && tr('Có bản đối chứng')].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
     const row = el('li', { className: picks.has(f.file) ? 'on' : '' }, el('label', {}, box, el('div', { className: 'small' }, thumb(f.id)), el('div', { className: 'text' }, el('b', { textContent: f.title, title: f.title }), el('span', { textContent: facts }))), el('strong', { textContent: sizeText(f.bytes) }));
     return row;
   }));
@@ -289,7 +289,7 @@ $('drop').onclick = async () => {
   const r = await kara.removeVideos(keys);
   picks.clear();
   await showList($('query').value.trim(), true);
-  say(r.error || [r.count && `Đã xóa ${r.count} bài, lấy lại ${sizeText(r.bytes)}.`, r.kept && `Còn ${r.kept} bài chưa xóa được vì đang dùng, thử lại sau ít giây.`].filter(Boolean).join(' '), !!r.error);
+  say(r.error || [r.count && tr`Đã xóa ${r.count} bài, lấy lại ${sizeText(r.bytes)}.`, r.kept && tr`Còn ${r.kept} bài chưa xóa được vì đang dùng, thử lại sau ít giây.`].filter(Boolean).join(' '), !!r.error);
 };
 // Mức mới làm mất bài thì hỏi lại trước khi đổi.
 let keepWish = null;
@@ -298,16 +298,16 @@ async function keepSettings(change) {
   keepWish = r.ask ? o : null; $('keepAsk').hidden = !r.ask;
   if (r.ask) $('keepYes').scrollIntoView({ block: 'nearest' });
   for (const k of ['keepHours', 'roomGB']) if (keepWish && k in keepWish) $(k).value = keepWish[k];
-  $('keepNote').textContent = r.error || (r.ask ? `Đổi sang mức này sẽ xóa ngay ${r.ask.count} bài (${sizeText(r.ask.bytes)}).` : r.count ? `Đã lưu và xóa ${r.count} bài, lấy lại ${sizeText(r.bytes)}.` : 'Đã lưu.');
+  $('keepNote').textContent = r.error || (r.ask ? tr`Đổi sang mức này sẽ xóa ngay ${r.ask.count} bài (${sizeText(r.ask.bytes)}).` : r.count ? tr`Đã lưu và xóa ${r.count} bài, lấy lại ${sizeText(r.bytes)}.` : tr('Đã lưu.'));
 }
 $('keepYes').onclick = () => keepSettings({ sure: true });
-$('keepNo').onclick = () => { keepWish = null; $('keepAsk').hidden = true; $('keepNote').textContent = 'Đã giữ mức cũ.'; $('keepHours').value = state.options.keepHours; $('roomGB').value = state.options.roomGB; };
+$('keepNo').onclick = () => { keepWish = null; $('keepAsk').hidden = true; $('keepNote').textContent = tr('Đã giữ mức cũ.'); $('keepHours').value = state.options.keepHours; $('roomGB').value = state.options.roomGB; };
 $('keepHours').onchange = (e) => keepSettings({ keepHours: +e.target.value });
 $('roomGB').onchange = (e) => keepSettings({ roomGB: +e.target.value });
 function showShelf(s) {
-  const { count, bytes } = s.videos, { keepHours, roomGB } = s.options, used = `${count} bài, ${sizeText(bytes)}`;
-  $('videos').textContent = count ? `Đang giữ ${used}${roomGB ? ` trên tối đa ${roomGB} GB` : ''}.` : 'Chưa có bài nào.';
-  $('shelfText').textContent = `${count ? `${used}${roomGB ? ` trên tối đa ${roomGB} GB` : ''}. ` : ''}${keepHours ? `Bài tự xóa sau ${keepHours === 24 ? '24 giờ' : `${keepHours / 24} ngày`} không hát.` : 'Bài được giữ tới khi bạn xóa.'}`;
+  const { count, bytes } = s.videos, { keepHours, roomGB } = s.options, used = tr`${count} bài, ${sizeText(bytes)}`;
+  $('videos').textContent = count ? tr`Đang giữ ${used}${roomGB ? tr` trên tối đa ${roomGB} GB` : ''}.` : tr('Chưa có bài nào.');
+  $('shelfText').textContent = `${count ? `${used}${roomGB ? tr` trên tối đa ${roomGB} GB` : ''}. ` : ''}${keepHours ? tr`Bài tự xóa sau ${keepHours === 24 ? tr('24 giờ') : tr`${keepHours / 24} ngày`} không hát.` : tr('Bài được giữ tới khi bạn xóa.')}`;
   $('toFiles').disabled = $('manage').disabled = !count;
   if (!keepWish) { $('keepHours').value = keepHours; $('roomGB').value = roomGB; }
   const key = JSON.stringify([s.videos, managing && [s.now?.id, s.queue.map((q) => q.id)]]);
@@ -324,20 +324,20 @@ function showStore({ path, own, missing, moving }) {
   $('storeHome').hidden = !own && !missing;
   $('storeBar').hidden = !busy; if (busy) $('storeBar').value = moving;
   for (const id of ['storePick', 'storeHome', 'storeOpen']) $(id).disabled = busy;
-  if (busy) $('storeNote').textContent = `Đang chuyển các bài, ${moving}%. Đừng tắt phần mềm hay rút ổ đĩa.`;
-  else if (missing && !storeAsking) $('storeNote').textContent = 'Không mở được thư mục bạn đã chọn nên đang lưu tạm ở đây. Cắm lại ổ đĩa rồi mở lại KaraPC, hoặc bấm "Về mặc định".';
+  if (busy) $('storeNote').textContent = tr`Đang chuyển các bài, ${moving}%. Đừng tắt phần mềm hay rút ổ đĩa.`;
+  else if (missing && !storeAsking) $('storeNote').textContent = tr('Không mở được thư mục bạn đã chọn nên đang lưu tạm ở đây. Cắm lại ổ đĩa rồi mở lại KaraPC, hoặc bấm "Về mặc định".');
 }
 function askStore(r) {
   if (r.canceled) return;
   storeAsking = !r.error && !r.same; $('storeAsk').hidden = !storeAsking;
-  $('storeNote').textContent = r.error || (r.same ? 'Bài đang được lưu ở đây.' : `Chỗ mới: ${r.to}. ${r.count ? `${r.count} bài đang có (${sizeText(r.bytes)}) sẽ được chuyển sang.` : 'Chưa có bài nào phải chuyển.'}`);
+  $('storeNote').textContent = r.error || (r.same ? tr('Bài đang được lưu ở đây.') : tr`Chỗ mới: ${r.to}. ${r.count ? tr`${r.count} bài đang có (${sizeText(r.bytes)}) sẽ được chuyển sang.` : tr('Chưa có bài nào phải chuyển.')}`);
   if (storeAsking) $('storeAsk').scrollIntoView({ block: 'nearest' });
 }
 $('storePick').onclick = async () => askStore(await kara.storePick());
 $('storeHome').onclick = async () => askStore(await kara.storeHome());
 $('storeOpen').onclick = () => kara.storeOpen();
 $('storeNo').onclick = () => { storeAsking = false; $('storeAsk').hidden = true; $('storeNote').textContent = ''; };
-$('storeYes').onclick = async () => { storeAsking = false; $('storeAsk').hidden = true; const r = await kara.storeMove(); $('storeNote').textContent = r.error || 'Đã đổi. Bài tải từ giờ sẽ nằm ở đây.'; };
+$('storeYes').onclick = async () => { storeAsking = false; $('storeAsk').hidden = true; const r = await kara.storeMove(); $('storeNote').textContent = r.error || tr('Đã đổi. Bài tải từ giờ sẽ nằm ở đây.'); };
 
 // Gợi ý khi đang gõ: bài đã hát trước, rồi tới gợi ý của YouTube. Không cần dấu, hoặc chỉ cần chữ cái đầu với bài đã hát.
 let typing = 0, hints = [], picked = -1;
@@ -349,7 +349,7 @@ function showSuggest(text) {
   $('suggest').replaceChildren(...hints.map((h, i) => {
     const words = el('span'), same = h.text.toLowerCase().startsWith(text.toLowerCase()) ? text.length : 0;
     words.append(h.text.slice(0, same), el('b', { textContent: h.text.slice(same) }));
-    const fillIn = el('button', { type: 'button', tabIndex: -1, title: 'Đưa lên ô tìm để gõ tiếp', ariaLabel: `Đưa "${h.text}" lên ô tìm`, onclick: (e) => { e.stopPropagation(); $('query').value = h.text + ' '; $('query').focus(); suggest(); } }, icon('arrow-up-left'));
+    const fillIn = el('button', { type: 'button', tabIndex: -1, title: tr('Đưa lên ô tìm để gõ tiếp'), ariaLabel: tr`Đưa "${h.text}" lên ô tìm`, onclick: (e) => { e.stopPropagation(); $('query').value = h.text + ' '; $('query').focus(); suggest(); } }, icon('arrow-up-left'));
     const row = el('li', { id: `hint${i}`, role: 'option', onclick: () => search(h.text) }, icon(h.song ? 'history' : 'search'), words, fillIn);
     row.setAttribute('aria-selected', i === picked);
     return row;
@@ -386,22 +386,22 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#find')
 
 const blank = (e) => { e.target.style.visibility = 'hidden'; };
 const thumb = (id) => el('img', { src: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '', alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: blank });
-const star = (b, on) => { setIcon(b, 'star'); b.title = b.ariaLabel = on ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'; b.classList.toggle('on', !!on); };
+const star = (b, on) => { setIcon(b, 'star'); b.title = b.ariaLabel = on ? tr('Bỏ khỏi yêu thích') : tr('Thêm vào yêu thích'); b.classList.toggle('on', !!on); };
 // Một bài: hình lớn, tên bài và dấu cộng, theo màn hình tìm của YouTube trên điện thoại.
 function songCard(s) {
   const pick = s.key ? { key: s.key } : { song: s };
   const mark = el('button', { className: 'star', onclick: async () => { if (!(await act('favorite', { ...pick, on: !s.favorite })).error) star(mark, s.favorite = !s.favorite); } });
   star(mark, s.favorite);
-  const into = el('button', { className: 'into', title: 'Thêm vào danh sách riêng', ariaLabel: `Thêm vào danh sách riêng: ${s.title}`, onclick: () => openDialog(pick, s.title) }, icon('list-plus'));
-  const plus = el('button', { className: 'add primary', title: 'Thêm vào Đã chọn', ariaLabel: `Thêm ${s.title}`, onclick: async () => {
+  const into = el('button', { className: 'into', title: tr('Thêm vào danh sách riêng'), ariaLabel: tr`Thêm vào danh sách riêng: ${s.title}`, onclick: () => openDialog(pick, s.title) }, icon('list-plus'));
+  const plus = el('button', { className: 'add primary', title: tr('Thêm vào Đã chọn'), ariaLabel: tr`Thêm ${s.title}`, onclick: async () => {
     const r = await act('add', { ...pick, by: forWho() });
     if (r.error) { say(r.error, true); return; }
     setIcon(plus, 'check'); plus.classList.add('done');
     setTimeout(() => { setIcon(plus, 'plus'); plus.classList.remove('done'); }, 1500);
   } });
   setIcon(plus, 'plus');
-  const small = kind === 'folder', now = el('button', { className: 'now', title: 'Hát ngay', ariaLabel: `Hát ngay: ${s.title}`, onclick: async () => { const r = await act('add', { ...pick, by: forWho(), now: true }); if (r.error) say(r.error, true); } }, icon('play'), ...(small ? [] : ['Hát ngay']));
-  const more = s.times ? `Đã hát ${s.times} lần` : [s.channel, s.views ? views(s.views) : ''].filter(Boolean).join(' · ');
+  const small = kind === 'folder', now = el('button', { className: 'now', title: tr('Hát ngay'), ariaLabel: tr`Hát ngay: ${s.title}`, onclick: async () => { const r = await act('add', { ...pick, by: forWho(), now: true }); if (r.error) say(r.error, true); } }, icon('play'), ...(small ? [] : [tr('Hát ngay')]));
+  const more = s.times ? tr`Đã hát ${s.times} lần` : [s.channel, s.views ? views(s.views) : ''].filter(Boolean).join(' · ');
   const text = el('div', { className: 'text' }, el('b', { textContent: s.title, title: s.title }), el('span', { textContent: more, title: more }));
   if (small) { now.className = into.className = ''; return el('li', {}, icon('music'), text, mark, into, now, plus); } // file trong thư mục không có hình nên hiện thành dòng gọn
   return el('li', {}, el('div', { className: 'shot' }, s.id ? thumb(s.id) : el('div', { className: 'none' }, icon('music')), ...(s.duration ? [el('span', { textContent: fmt(s.duration) })] : []), into, mark, now), text, plus);
@@ -429,8 +429,8 @@ $('queue').addEventListener('drop', (e) => {
   act('place', { qid: lifted, to: rest.indexOf(+to.li.dataset.qid) + (to.after ? 1 : 0) });
 });
 $('queue').addEventListener('dragend', () => { lifted = null; marks(); queueKey = ''; showQueue(state.queue); });
-const splitText = (s) => (!s.noVoice ? '' : s.splitFailed ? 'Chưa tách được giọng' : s.split === 100 ? 'Đã tắt giọng ca sĩ' : s.split === null ? 'Chờ tách giọng' : `Đang tách giọng ${s.split}%`);
-const readiness = (s) => (s.type === 'file' ? (s.failed ? 'Không đọc được file này' : s.ready ? 'File trên máy' : `Đang chuyển đổi ${s.percent}%`) : s.ready ? 'Đã tải' : s.failed ? 'Chưa tải được, sẽ thử lại khi hát' : s.percent !== null ? `Đang tải ${s.percent}%` : 'Chờ tải');
+const splitText = (s) => (!s.noVoice ? '' : s.splitFailed ? tr('Chưa tách được giọng') : s.split === 100 ? tr('Đã tắt giọng ca sĩ') : s.split === null ? tr('Chờ tách giọng') : tr`Đang tách giọng ${s.split}%`);
+const readiness = (s) => (s.type === 'file' ? (s.failed ? tr('Không đọc được file này') : s.ready ? tr('File trên máy') : tr`Đang chuyển đổi ${s.percent}%`) : s.ready ? tr('Đã tải') : s.failed ? tr('Chưa tải được, sẽ thử lại khi hát') : s.percent !== null ? tr`Đang tải ${s.percent}%` : tr('Chờ tải'));
 let queueKey = '';
 function showQueue(queue) {
   const key = JSON.stringify(queue);
@@ -441,10 +441,10 @@ function showQueue(queue) {
   $('saveQueue').disabled = !queue.length;
   $('queue').replaceChildren(...queue.map((s, i) => {
     const button = (label, picture, name, args, disabled) => el('button', { title: label, ariaLabel: `${label}: ${s.title}`, disabled, onclick: () => act(name, { qid: s.qid, ...args }) }, icon(picture));
-    const row = el('li', { draggable: true, title: 'Kéo để đổi chỗ' }, el('i', { textContent: i + 1 }),
-      el('div', { className: 'text' }, el('b', { textContent: s.title, title: s.title }), el('span', { textContent: [s.by && `${s.by} chọn`, readiness(s), splitText(s), s.guide].filter(Boolean).join(' · ') })),
-      el('div', { className: 'do' }, button('Hát ngay', 'play', 'play'), button('Đưa lên', 'arrow-up', 'move', { step: -1 }, i === 0), button('Đưa xuống', 'arrow-down', 'move', { step: 1 }, i === queue.length - 1), button('Bỏ khỏi danh sách', 'x', 'remove'),
-        ...(s.singer ? [el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: s.noVoice, onchange: (e) => act('split', { qid: s.qid, on: e.target.checked }) }), 'Tắt giọng ca sĩ')] : [])));
+    const row = el('li', { draggable: true, title: tr('Kéo để đổi chỗ') }, el('i', { textContent: i + 1 }),
+      el('div', { className: 'text' }, el('b', { textContent: s.title, title: s.title }), el('span', { textContent: [s.by && tr`${s.by} chọn`, readiness(s), splitText(s), s.guide].filter(Boolean).join(' · ') })),
+      el('div', { className: 'do' }, button(tr('Hát ngay'), 'play', 'play'), button(tr('Đưa lên'), 'arrow-up', 'move', { step: -1 }, i === 0), button(tr('Đưa xuống'), 'arrow-down', 'move', { step: 1 }, i === queue.length - 1), button(tr('Bỏ khỏi danh sách'), 'x', 'remove'),
+        ...(s.singer ? [el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: s.noVoice, onchange: (e) => act('split', { qid: s.qid, on: e.target.checked }) }), tr('Tắt giọng ca sĩ'))] : [])));
     row.dataset.qid = s.qid;
     return row;
   }));
@@ -454,8 +454,8 @@ function showQueue(queue) {
 let qrUrl = null;
 function showPhone(p) {
   if (p.url !== qrUrl) { qrUrl = p.url; drawQr($('qr'), p.url); }
-  $('phoneUrl').textContent = p.url ? `Hoặc mở địa chỉ ${p.url}` : 'Máy tính chưa vào mạng nào nên chưa có mã QR.';
-  $('phoneCount').textContent = p.count ? `Đang có ${p.count} điện thoại kết nối.` : 'Chưa có điện thoại nào kết nối.';
+  $('phoneUrl').textContent = p.url ? tr`Hoặc mở địa chỉ ${p.url}` : tr('Máy tính chưa vào mạng nào nên chưa có mã QR.');
+  $('phoneCount').textContent = p.count ? tr`Đang có ${p.count} điện thoại kết nối.` : tr('Chưa có điện thoại nào kết nối.');
   $('showQr').checked = p.showQr;
   $('addressBox').hidden = p.addresses.length < 2;
   fill($('address'), p.addresses.map((a) => [`${a.name} (${a.address})`, a.address, a.address === p.address]));
@@ -463,7 +463,7 @@ function showPhone(p) {
 $('showQr').onchange = (e) => kara.phone({ showQr: e.target.checked });
 $('address').onchange = (e) => kara.phone({ address: e.target.value });
 $('newCode').onclick = () => kara.phone({ newCode: true });
-$('pinForm').onsubmit = async (e) => { e.preventDefault(); const v = $('pin').value.trim(), r = await kara.options({ pin: v }); $('pinNote').textContent = r.error || (v ? 'Đã lưu mã PIN. Chủ phòng nhập mã này trong mục Điều khiển trên điện thoại.' : 'Đã bỏ mã PIN, điện thoại nào cũng điều khiển được.'); };
+$('pinForm').onsubmit = async (e) => { e.preventDefault(); const v = $('pin').value.trim(), r = await kara.options({ pin: v }); $('pinNote').textContent = r.error || (v ? tr('Đã lưu mã PIN. Chủ phòng nhập mã này trong mục Điều khiển trên điện thoại.') : tr('Đã bỏ mã PIN, điện thoại nào cũng điều khiển được.')); };
 $('guest').onchange = async (e) => { const r = await kara.options({ guest: e.target.checked }); if (r.error) { $('pinNote').textContent = r.error; e.target.checked = false; $('pin').focus(); } };
 
 // ---------- Điểm và cổ vũ ----------
@@ -479,25 +479,27 @@ $('fxVolume').oninput = (e) => kara.options({ fxVolume: +e.target.value });
 $('fxVolume').onchange = () => act('effect', { effect: 'applause' }); // nghe thử mức vừa chỉnh
 $('soundFolder').onclick = () => kara.soundFolder();
 $('greetForm').onsubmit = async (e) => { e.preventDefault(); const r = await act('greet', { text: $('greetText').value }); $('greetNote').textContent = r.error || ''; };
-$('tickerForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ ticker: $('ticker').value }); $('tickerNote').textContent = r.error || ($('ticker').value.trim() ? 'Đã lưu. Chữ chạy ở mép trên màn hình chờ và thẻ điểm.' : 'Đã tắt chữ chạy.'); };
+$('tickerForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ ticker: $('ticker').value }); $('tickerNote').textContent = r.error || ($('ticker').value.trim() ? tr('Đã lưu. Chữ chạy ở mép trên màn hình chờ và thẻ điểm.') : tr('Đã tắt chữ chạy.')); };
 $('mood').onclick = (e) => { const b = e.target.closest('button'); if (b) kara.options({ mood: b.dataset.mood }); };
-const BACKS = [['tron', 'Đen trơn'], ['ruou', 'Đỏ rượu'], ['dem', 'Xanh đêm'], ['ngoc', 'Xanh ngọc'], ['den', 'Đèn sân khấu'], ['loa', 'Lưới loa'], ['song', 'Sóng nhạc'], ['trong', 'Trống đồng']];
-const LIGHTS = [['trang', 'Trắng ngà'], ['dao', 'Hồng đào'], ['troi', 'Trời xanh'], ['com', 'Cốm non'], ['giay', 'Giấy dó'], ['gach', 'Gạch bông'], ['khuong', 'Khuông nhạc'], ['mai', 'Hoa mai']];
-$('back').append(...[['back', BACKS], ['light', LIGHTS]].map(([option, list]) => { const box = el('div'); box.dataset.option = option; box.append(...list.map(([id, name]) => { const b = el('button', { type: 'button' }), art = el('i'); b.dataset.back = art.dataset.nen = id; b.append(art, name); return b; })); return box; }));
+const BACKS = [['tron', tr('Đen trơn')], ['ruou', tr('Đỏ rượu')], ['dem', tr('Xanh đêm')], ['ngoc', tr('Xanh ngọc')], ['den', tr('Đèn sân khấu')], ['loa', tr('Lưới loa')], ['song', tr('Sóng nhạc')], ['trong', tr('Trống đồng')]];
+const LIGHTS = [['trang', tr('Trắng ngà')], ['dao', tr('Hồng đào')], ['troi', tr('Trời xanh')], ['com', tr('Cốm non')], ['giay', tr('Giấy dó')], ['gach', tr('Gạch bông')], ['khuong', tr('Khuông nhạc')], ['mai', tr('Hoa mai')]];
+$('back').append(...[['back', BACKS], ['light', LIGHTS]].map(([option, list]) => { const box = el('div', {}, el('span', { textContent: option === 'light' ? tr('Khi Windows để sáng') : tr('Khi Windows để tối') })); box.dataset.option = option; box.append(...list.map(([id, name]) => { const b = el('button', { type: 'button' }), art = el('i'); b.dataset.back = art.dataset.nen = id; b.append(art, name); return b; })); return box; }));
 $('back').onclick = (e) => { const b = e.target.closest('button'); if (b) kara.options({ [b.parentNode.dataset.option]: b.dataset.back }); };
 $('theme').onclick = (e) => { const b = e.target.closest('button'); if (b) kara.options({ theme: b.dataset.theme }); };
+$('lang').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; const r = await kara.options({ lang: b.dataset.lang }); $('langNote').textContent = r?.error || ''; };
+for (const b of $('lang').children) b.setAttribute('aria-pressed', b.dataset.lang === lang);
 $('even').onchange = (e) => kara.options({ even: e.target.checked });
 $('lag').oninput = (e) => { $('lagText').textContent = lagName(+e.target.value); kara.options({ lag: +e.target.value }); };
-const lagName = (ms) => (ms ? `${(ms / 1000).toFixed(2).replace('.', ',')} giây` : 'Không');
+const lagName = (ms) => (ms ? tr`${decimal((ms / 1000).toFixed(2))} giây` : tr('Không'));
 $('speaker').onchange = (e) => kara.options({ speaker: e.target.value });
-$('backup').onclick = async () => { const r = await kara.backup(); if (!r.canceled) $('backupNote').textContent = r.error || `Đã lưu vào ${r.file}`; };
+$('backup').onclick = async () => { const r = await kara.backup(); if (!r.canceled) $('backupNote').textContent = r.error || tr`Đã lưu vào ${r.file}`; };
 $('restore').onclick = async () => {
   const r = await kara.restore(); if (r.canceled) return;
-  const got = !r.error && [r.songs && `${r.songs} bài đã hát`, r.lists && `${r.lists} danh sách`, r.scores && `${r.scores} điểm`].filter(Boolean).join(', ');
-  $('backupNote').textContent = r.error || `Đã khôi phục cài đặt${got ? `, thêm ${got}` : ''}. Những gì đang có trên máy vẫn còn.`;
+  const got = !r.error && [r.songs && tr`${r.songs} bài đã hát`, r.lists && tr`${r.lists} danh sách`, r.scores && tr`${r.scores} lần chấm điểm`].filter(Boolean).join(', ');
+  $('backupNote').textContent = r.error || tr`Đã khôi phục cài đặt${got ? tr`, thêm ${got}` : ''}. Những gì đang có trên máy vẫn còn.`;
 };
 $('boardKind').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; boardKind = b.dataset.kind; for (const x of $('boardKind').children) x.setAttribute('aria-pressed', x === b); boardKey = ''; showScores(state); };
-$('wallForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ wall: $('wall').value }); $('wallNote').textContent = r.error || ($('wall').value.trim() ? 'Đã lưu. Video hiện khi không có bài nào đang hát.' : 'Đã tắt video nền.'); };
+$('wallForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ wall: $('wall').value }); $('wallNote').textContent = r.error || ($('wall').value.trim() ? tr('Đã lưu. Video hiện khi không có bài nào đang hát.') : tr('Đã tắt video nền.')); };
 
 let boardKey = '', soundKey = '', boardKind = 'buoi', namesKey = '';
 // Xếp hạng từ trước tới nay, theo người hoặc theo bài.
@@ -505,16 +507,16 @@ async function showTop() {
   const k = boardKind, { rows = [] } = await kara.top(k);
   if (k !== boardKind) return;
   $('boardEmpty').hidden = rows.length > 0;
-  $('top').replaceChildren(...rows.map((x, i) => el('li', {}, el('b', { textContent: i + 1 }), el('div', { className: 'text' }, el('b', { textContent: k === 'nguoi' ? x.by : x.title, title: x.title }), el('span', { className: 'muted', textContent: [k === 'nguoi' ? x.title : x.by || 'Chưa có tên', x.times > 1 && `${x.times} lượt, trung bình ${x.average}`].filter(Boolean).join(' · ') })), el('strong', { textContent: x.score }))));
+  $('top').replaceChildren(...rows.map((x, i) => el('li', {}, el('b', { textContent: i + 1 }), el('div', { className: 'text' }, el('b', { textContent: k === 'nguoi' ? x.by : x.title, title: x.title }), el('span', { className: 'muted', textContent: [k === 'nguoi' ? x.title : x.by || tr('Chưa có tên'), x.times > 1 && tr`${x.times} lượt, trung bình ${x.average}`].filter(Boolean).join(' · ') })), el('strong', { textContent: x.score }))));
 }
 function showScores(s) {
   $('scoring').checked = s.options.scoring;
   $('liveScore').checked = s.options.scoring && s.options.liveScore; $('liveScore').disabled = !s.options.scoring;
-  $('liveHint').textContent = !s.options.scoring ? 'Đang tắt chấm điểm nên hết bài cũng không có điểm.' : s.options.liveScore ? 'Điểm hiện ở góc màn hình trong lúc hát, và hiện đầy đủ khi hết bài.' : 'Máy chấm trong lúc hát, hết bài mới hiện điểm.';
+  $('liveHint').textContent = !s.options.scoring ? tr('Đang tắt chấm điểm nên hết bài cũng không có điểm.') : s.options.liveScore ? tr('Điểm hiện ở góc màn hình trong lúc hát, và hiện đầy đủ khi hết bài.') : tr('Máy chấm trong lúc hát, hết bài mới hiện điểm.');
   $('autoFx').checked = s.options.autoFx;
   $('lane').checked = s.options.lane;
   $('autoSplit').checked = s.options.autoSplit;
-  $('autoGuide').checked = s.options.autoGuide; $('autoUpdate').checked = s.options.autoUpdate;
+  $('autoGuide').checked = s.options.autoGuide; $('autoUpdate').checked = s.options.autoUpdate; $('autoExtend').checked = s.options.autoExtend;
   findKind = s.options.findKind || 'karaoke';
   for (const b of $('findKind').children) b.setAttribute('aria-pressed', b.dataset.kind === findKind);
   if (document.activeElement !== $('wall') && $('wall').dataset.is !== s.options.wall) { $('wall').dataset.is = s.options.wall; $('wall').value = s.options.wall ? `https://www.youtube.com/watch?v=${s.options.wall}` : ''; }
@@ -522,8 +524,9 @@ function showScores(s) {
   if (document.activeElement !== $('fxVolume')) $('fxVolume').value = s.options.fxVolume;
   const own = JSON.stringify(s.sounds);
   if (own !== soundKey) { soundKey = own; $('ownSounds').replaceChildren(...s.sounds.map((x) => { const b = el('button', { textContent: x.label, title: x.label }); b.dataset.effect = x.name; return b; })); }
-  const root = document.documentElement.dataset, option = s.options.theme === 'sang' ? 'light' : 'back'; root.theme = s.options.theme; root.nen = s.options[option];
-  for (const box of $('back').children) { box.hidden = box.dataset.option !== option; for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.back === s.options[box.dataset.option]); }
+  Object.assign(document.documentElement.dataset, s.look);
+  const auto = s.options.theme === 'may', option = s.look.theme === 'sang' ? 'light' : 'back'; // theo Windows thì chọn trước kiểu nền cho cả hai
+  for (const box of $('back').children) { box.hidden = !auto && box.dataset.option !== option; box.classList.toggle('named', auto); for (const b of box.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.back === s.options[box.dataset.option]); }
   for (const [id, value] of [['theme', s.options.theme], ['mood', s.options.mood]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset[id] === value);
   $('even').checked = s.options.even; $('guest').checked = s.options.guest; $('fair').setAttribute('aria-pressed', !!s.options.fair);
   if (document.activeElement !== $('lag')) { $('lag').value = s.options.lag; $('lagText').textContent = lagName(s.options.lag); }
@@ -538,10 +541,10 @@ function showScores(s) {
   if (boardKind !== 'buoi') { showTop(); return; }
   $('boardEmpty').hidden = s.board.length > 0;
   $('board').replaceChildren(...s.board.map((x, i) => {
-    const name = el('input', { type: 'text', value: x.by, placeholder: 'Tên người hát', maxLength: 24, ariaLabel: `Tên người hát bài ${x.title}`, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }, onchange: (e) => { const v = e.target.value; setTimeout(() => kara.scoreName(x.n, v)); } });
+    const name = el('input', { type: 'text', value: x.by, placeholder: tr('Tên người hát'), maxLength: 24, ariaLabel: tr`Tên người hát bài ${x.title}`, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }, onchange: (e) => { const v = e.target.value; setTimeout(() => kara.scoreName(x.n, v)); } });
     name.setAttribute('list', 'names');
-    return el('li', {}, el('b', { textContent: i + 1 }), el('div', { className: 'text' }, name, el('span', { className: 'muted', textContent: `${x.title} · mức ${LEVELS[x.level]?.name.toLowerCase() || 'vừa'}`, title: x.title })),
-      el('strong', { textContent: x.score }), el('button', { title: 'Xóa điểm này', ariaLabel: `Xóa điểm bài ${x.title}`, onclick: () => kara.scoreRemove(x.n) }, icon('x')));
+    return el('li', {}, el('b', { textContent: i + 1 }), el('div', { className: 'text' }, name, el('span', { className: 'muted', textContent: tr`${x.title} · mức ${tr(LEVELS[x.level]?.name || 'Vừa').toLowerCase()}`, title: x.title })),
+      el('strong', { textContent: x.score }), el('button', { title: tr('Xóa điểm này'), ariaLabel: tr`Xóa điểm bài ${x.title}`, onclick: () => kara.scoreRemove(x.n) }, icon('x')));
   }));
 }
 
@@ -569,15 +572,15 @@ setInterval(() => {
   const both = r && sides && state.duel ? sides.map((x) => { const y = x.summary(...asked); return { enough: y.enough, score: toScore(y.raw, state.options.level) }; }) : null;
   const open = !!state?.options?.liveScore; // chưa bật hiện điểm trực tiếp thì chỉ báo là đang chấm
   const score = r && r.enough && !r.leak ? toScore(r.raw, state.options.level) : null;
-  if (r && status.state === 'playing') kara.sendScore({ round, score: score ?? 0, parts: r.parts, comment: comment(r.parts, score), enough: r.enough, leak: r.leak, sung: r.sung, right: r.right, total: r.total, sides: both });
+  if (r && status.state === 'playing') kara.sendScore({ round, score: score ?? 0, parts: r.parts, comment: comment(r.parts, score, tr), enough: r.enough, leak: r.leak, sung: r.sung, right: r.right, total: r.total, sides: both });
   if (state?.duel) showDuel(state);
   if (both) [...$('duelNow').querySelectorAll('.versus strong')].forEach((box, i) => { box.textContent = both[i].enough && open ? both[i].score : '–'; });
   $('nowScore').hidden = score === null || !open;
-  $('nowScore').textContent = `Điểm ${score}`;
-  $('liveNote').textContent = !state?.options.scoring ? 'Đang tắt chấm điểm.' : !analyser ? 'Chưa có micro nên chưa chấm được. Xem thẻ Cài đặt.' : !on ? 'Điểm hiện ở đây khi có người hát.'
-    : r.leak ? 'Micro đang nghe thấy cả nhạc nên điểm chưa đúng. Hãy để micro xa loa hơn, hoặc đặt cho mixer, soundcard chỉ gửi tiếng micro vào máy tính.'
-      : score === null ? 'Đang nghe. Hát khoảng 10 giây là có điểm.' : !open ? 'Đang chấm. Hết bài là hiện điểm.' : `Đang ${score} điểm.${r.parts.note !== null ? ` Đúng ${r.right}/${r.total} nốt.` : r.parts.tune === null ? ' Chưa so được với nhạc nên chỉ chấm kỹ thuật hát.' : ''}`;
-  $('liveParts').replaceChildren(...(score === null || !open ? [] : Object.entries(PARTS).filter(([k]) => r.parts[k] !== null).map(([k, name]) => el('div', {}, el('span', { textContent: name }), el('meter', { min: 0, max: 1, value: r.parts[k] })))));
+  $('nowScore').textContent = tr`Điểm ${score}`;
+  $('liveNote').textContent = !state?.options.scoring ? tr('Đang tắt chấm điểm.') : !analyser ? tr('Chưa có micro nên chưa chấm được. Xem thẻ Cài đặt.') : !on ? tr('Điểm hiện ở đây khi có người hát.')
+    : r.leak ? tr('Micro đang nghe thấy cả nhạc nên điểm chưa đúng. Hãy để micro xa loa hơn, hoặc đặt cho mixer, soundcard chỉ gửi tiếng micro vào máy tính.')
+      : score === null ? tr('Đang nghe. Hát khoảng 10 giây là có điểm.') : !open ? tr('Đang chấm. Hết bài là hiện điểm.') : tr`Đang ${score} điểm.${r.parts.note !== null ? tr` Đúng ${r.right}/${r.total} nốt.` : r.parts.tune === null ? tr(' Chưa so được với nhạc nên chỉ chấm kỹ thuật hát.') : ''}`;
+  $('liveParts').replaceChildren(...(score === null || !open ? [] : Object.entries(PARTS).filter(([k]) => r.parts[k] !== null).map(([k, name]) => el('div', {}, el('span', { textContent: tr(name) }), el('meter', { min: 0, max: 1, value: r.parts[k] })))));
 }, 500);
 
 // Khi chiếu ra màn hình ngoài, khung hình ở đây phát lại đúng những gì đang chiếu.
@@ -608,7 +611,7 @@ function showMirror(on) {
 
 // ---------- Thi hát ----------
 let duelKind = 'bai', duelRounds = 1;
-$('duelKind').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; duelKind = b.dataset.kind; for (const x of $('duelKind').children) x.setAttribute('aria-pressed', x === b); $('duelRoundsBox').hidden = duelKind === 'chung'; $('labelA').textContent = duelKind === 'chung' ? 'Bên hát lời nam' : 'Bên thứ nhất'; $('labelB').textContent = duelKind === 'chung' ? 'Bên hát lời nữ' : 'Bên thứ hai'; };
+$('duelKind').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; duelKind = b.dataset.kind; for (const x of $('duelKind').children) x.setAttribute('aria-pressed', x === b); $('duelRoundsBox').hidden = duelKind === 'chung'; $('labelA').textContent = duelKind === 'chung' ? tr('Bên hát lời nam') : tr('Bên thứ nhất'); $('labelB').textContent = duelKind === 'chung' ? tr('Bên hát lời nữ') : tr('Bên thứ hai'); };
 $('duelRounds').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; duelRounds = +b.dataset.n; for (const x of $('duelRounds').children) x.setAttribute('aria-pressed', x === b); };
 $('duelForm').onsubmit = async (e) => {
   e.preventDefault();
@@ -617,7 +620,7 @@ $('duelForm').onsubmit = async (e) => {
 };
 $('duelStop').onclick = () => kara.duel({ stop: true });
 $('duelSwap').onclick = () => kara.duel({ swap: true });
-const HOW = { mau: () => 'Bài song ca, chia lời theo màu chữ trên hình.', songca: (d) => `Chia lời theo bản song ca "${d.from}".`, cau: () => 'Bài một giọng, hai bên thay nhau từng câu.', doan: () => 'Hai bên thay nhau từng đoạn.' };
+const HOW = { mau: () => tr('Bài song ca, chia lời theo màu chữ trên hình.'), songca: (d) => tr`Chia lời theo bản song ca "${d.from}".`, cau: () => tr('Bài một giọng, hai bên thay nhau từng câu.'), doan: () => tr('Hai bên thay nhau từng đoạn.') };
 // Đang tới lượt bên nào. Thi chung một bài thì tùy bài đang ở giây nào, chưa hát thì chưa có lượt.
 const turnOf = (d) => (d.kind === 'bai' ? d.side : d.singing && d.plan ? sideAt(status.time) : null);
 function showDuel(s) {
@@ -628,53 +631,54 @@ function showDuel(s) {
     box.classList.toggle('on', turnOf(d) === i || turnOf(d) === 2);
     box.querySelector('b').textContent = d.names[i];
     box.querySelector('strong').textContent = d.scores[i] ?? '–';
-    box.querySelector('span').textContent = [d.kind === 'bai' && `${d.sung[i]}/${d.rounds} bài`, `${d.votes[i]} phiếu`].filter(Boolean).join(' · ');
+    box.querySelector('span').textContent = [d.kind === 'bai' && tr`${d.sung[i]}/${d.rounds} bài`, tr`${d.votes[i]} phiếu`].filter(Boolean).join(' · ');
   });
   $('planBox').hidden = d.kind !== 'chung' || !d.singing;
-  $('planNote').textContent = /^Đang (xem lời|tìm bản song ca)/.test(s.now?.guide || '') ? `${s.now.guide}. Trong lúc chờ, hai bên thay nhau từng đoạn.` : HOW[d.how]?.(d) || '';
-  const who = d.kind === 'chung' && [null, 2].includes(turnOf(d)) ? `${d.names[0]} và ${d.names[1]}` : d.names[turnOf(d)];
-  $('duelTurn').textContent = d.singing ? `${who} đang hát.` : s.now && status.state !== 'idle' ? `Tính từ bài tiếp theo. Muốn tính luôn bài đang phát thì bấm Hát lại.` : s.queue.length || s.now ? `Tới lượt ${who}.` : `Tới lượt ${who}. Chọn một bài để bắt đầu.`;
+  $('planNote').textContent = [tr('Đang xem lời nam, lời nữ theo màu chữ'), tr('Đang tìm bản song ca của bài này')].includes(s.now?.guide) ? tr`${s.now.guide}. Trong lúc chờ, hai bên thay nhau từng đoạn.` : HOW[d.how]?.(d) || '';
+  const who = d.kind === 'chung' && [null, 2].includes(turnOf(d)) ? tr`${d.names[0]} và ${d.names[1]}` : d.names[turnOf(d)];
+  $('duelTurn').textContent = d.singing ? tr`${who} đang hát.` : s.now && status.state !== 'idle' ? tr`Tính từ bài tiếp theo. Muốn tính luôn bài đang phát thì bấm Hát lại.` : s.queue.length || s.now ? tr`Tới lượt ${who}.` : tr`Tới lượt ${who}. Chọn một bài để bắt đầu.`;
 }
 
 // ---------- Giới thiệu ----------
-const CREDITS = [['electron', 'Electron', 'khung chạy phần mềm', 'MIT'], ['ytdlp', 'yt-dlp', 'tìm và tải video', 'Unlicense, GPL 3'], ['ffmpeg', 'FFmpeg', 'ghép và chuyển đổi video', 'GPL'], ['uvr', 'Ultimate Vocal Remover', 'mô hình tách giọng ca sĩ', 'MIT'], ['onnx', 'ONNX Runtime', 'chạy mô hình tách giọng', 'MIT'], ['stretch', 'Signalsmith Stretch', 'đổi tông', 'MIT'], ['qr', 'qrcode-generator', 'vẽ mã QR', 'MIT'], ['lucide', 'Lucide', 'hình trên các nút', 'ISC'], ['font', 'Be Vietnam Pro', 'phông chữ', 'OFL 1.1'], ['sound', 'Freesound', 'tiếng vỗ tay, hò reo', 'CC0'], ['drum', 'Tom Mai, Wikimedia Commons', 'hình trống đồng Đông Sơn', 'CC0']];
+const CREDITS = [['electron', 'Electron', tr('khung chạy phần mềm'), 'MIT'], ['ytdlp', 'yt-dlp', tr('tìm và tải video'), 'Unlicense, GPL 3'], ['ffmpeg', 'FFmpeg', tr('ghép và chuyển đổi video'), 'GPL'], ['uvr', 'Ultimate Vocal Remover', tr('mô hình tách giọng ca sĩ'), 'MIT'], ['onnx', 'ONNX Runtime', tr('chạy mô hình tách giọng'), 'MIT'], ['stretch', 'Signalsmith Stretch', tr('đổi tông'), 'MIT'], ['qr', 'qrcode-generator', tr('vẽ mã QR'), 'MIT'], ['lucide', 'Lucide', tr('hình trên các nút'), 'ISC'], ['font', 'Be Vietnam Pro', tr('phông chữ'), 'OFL 1.1'], ['sound', 'Freesound', tr('tiếng vỗ tay, hò reo'), 'CC0'], ['drum', 'Tom Mai, Wikimedia Commons', tr('hình trống đồng Đông Sơn'), 'CC0']];
 $('credits').append(...CREDITS.map(([page, name, use, terms]) => { const b = el('button', { className: 'link', textContent: name }); b.dataset.page = page; return el('li', {}, b, el('span', { textContent: use }), el('i', { textContent: terms })); }));
 function showAbout(a) {
   if ($('version').textContent) return;
-  $('version').textContent = `Phiên bản ${a.version}`; $('author').textContent = a.author; $('account').textContent = `@${a.account}`;
-  $('license').textContent = a.license; $('license').disabled = !a.terms; $('repo').textContent = `github.com/${a.repo}`;
+  $('version').textContent = tr`Phiên bản ${a.version}`; $('author').textContent = a.author; $('account').textContent = `@${a.account}`;
+  $('license').textContent = a.license; $('license').disabled = !a.terms; $('repo').textContent = `github.com/${a.repo}`.replace(/\//g, '/\u200b');
 }
 document.addEventListener('click', async (e) => { const b = e.target.closest('[data-page]'); if (!b) return; const r = await kara.openPage(b.dataset.page); if (r.error) $('aboutNote').textContent = r.error; });
 $('licenses').onclick = async () => { const r = await kara.licenses(); if (r.error) $('aboutNote').textContent = r.error; };
-$('copyDetails').onclick = async () => { const r = await kara.copyDetails(); $('aboutNote').textContent = r.error || 'Đã chép phiên bản phần mềm và cấu hình máy. Dán vào phần báo lỗi để tác giả dễ tìm nguyên nhân.'; };
+$('copyDetails').onclick = async () => { const r = await kara.copyDetails(); $('aboutNote').textContent = r.error || tr('Đã chép phiên bản phần mềm và cấu hình máy. Dán vào phần báo lỗi để tác giả dễ tìm nguyên nhân.'); };
 $('latest').onclick = async () => {
-  $('latest').disabled = true; $('aboutNote').textContent = 'Đang hỏi GitHub...';
+  $('latest').disabled = true; $('aboutNote').textContent = tr('Đang hỏi GitHub...');
   const r = await kara.latest();
   $('latest').disabled = false;
-  if (r.error || !r.newer) $('aboutNote').textContent = r.error || (r.version ? 'Bạn đang dùng bản mới nhất.' : 'Chưa có bản nào được đăng trên GitHub.');
+  if (r.error || !r.newer) $('aboutNote').textContent = r.error || (r.version ? tr('Bạn đang dùng bản mới nhất.') : tr('Chưa có bản nào được đăng trên GitHub.'));
 };
+$('autoExtend').onchange = (e) => kara.options({ autoExtend: e.target.checked });
 $('autoUpdate').onchange = (e) => kara.options({ autoUpdate: e.target.checked });
-$('updateNow').onclick = async () => { const r = await kara.updateNow(); $('aboutNote').textContent = r.error || 'Phần mềm sẽ tắt để cài bản mới, rồi tự mở lại sau khoảng nửa phút.'; };
+$('updateNow').onclick = async () => { const r = await kara.updateNow(); $('aboutNote').textContent = r.error || tr('Phần mềm sẽ tắt để cài bản mới, rồi tự mở lại sau khoảng nửa phút.'); };
 // Chỉ viết lại dòng báo khi bước cập nhật đổi, để không xóa mất câu trả lời của các nút khác.
 let updateSeen = '';
 function showUpdate({ step, version, percent }, auto) {
   $('updateNow').hidden = step !== 'ready'; $('getNew').hidden = step !== 'page';
-  const fresh = ['ready', 'page'].includes(step), tab = $('tab-about'); tab.classList.toggle('fresh', fresh); tab.title = fresh ? `Đã có bản ${version}` : '';
-  const text = { load: `Đang tải bản ${version}: ${percent}%`, ready: `Đã tải xong bản ${version}. ${auto ? 'Phần mềm tự cài khi bạn đóng, hoặc bấm' : 'Bấm'} "Cập nhật ngay" để cài rồi mở lại luôn.`, page: `Đã có bản ${version}. Tải về rồi cài đè lên bản này, bài và điểm vẫn còn.` }[step] || '';
+  const fresh = ['ready', 'page'].includes(step), tab = $('tab-about'); tab.classList.toggle('fresh', fresh); tab.title = fresh ? tr`Đã có bản ${version}` : '';
+  const text = { load: tr`Đang tải bản ${version}: ${percent}%`, ready: tr`Đã tải xong bản ${version}. ${auto ? tr('Phần mềm tự cài khi bạn đóng, hoặc bấm') : tr('Bấm')} "Cập nhật ngay" để cài rồi mở lại luôn.`, page: tr`Đã có bản ${version}. Tải về rồi cài đè lên bản này, bài và điểm vẫn còn.` }[step] || '';
   if (text !== updateSeen) { updateSeen = text; $('aboutNote').textContent = text; }
 }
 
 // ---------- Thu âm ----------
-const recorder = createRecorder({ onError: (e) => { $('recordNote').textContent = `Chưa thu được. ${e.message}`; } });
+const recorder = createRecorder({ onError: (e) => { $('recordNote').textContent = tr`Chưa thu được. ${e.message}`; } });
 const recordings = createRecordings($('recordings'), { drawQr, busy: () => status.state === 'playing' });
 $('recordOn').onchange = (e) => kara.options({ record: e.target.checked });
 function followRecorder() { if (state) recorder.follow(state.options.record && state.now && status.state !== 'idle' ? state.round : 0, status.state === 'playing'); }
 function showRecordings(s) {
   $('recordOn').checked = s.options.record;
   $('recordEmpty').hidden = s.recordings.length > 0;
-  if (!s.options.record) $('recordNote').textContent = 'Khi bật, màn hình chiếu có chữ "Đang thu" để mọi người biết.';
-  else if (recorder.active()) $('recordNote').textContent = 'Đang thu bài này. Hát xong, bản thu hiện ở dưới.';
-  else if (!s.now) $('recordNote').textContent = 'Sẽ thu từ bài tiếp theo.';
+  if (!s.options.record) $('recordNote').textContent = tr('Khi bật, màn hình chiếu có chữ "Đang thu" để mọi người biết.');
+  else if (recorder.active()) $('recordNote').textContent = tr('Đang thu bài này. Hát xong, bản thu hiện ở dưới.');
+  else if (!s.now) $('recordNote').textContent = tr('Sẽ thu từ bài tiếp theo.');
   recordings.show(s.recordings, s.options.mix);
 }
 
@@ -684,8 +688,8 @@ function showState(s) {
   $('single').setAttribute('aria-pressed', !extend);
   $('extend').setAttribute('aria-pressed', extend);
   showMirror(extend);
-  $('nowTitle').textContent = s.now ? s.now.title : 'Chưa có bài hát';
-  $('nowBy').textContent = s.now?.by ? `${s.now.by} chọn` : '';
+  $('nowTitle').textContent = s.now ? s.now.title : tr('Chưa có bài hát');
+  $('nowBy').textContent = s.now?.by ? tr`${s.now.by} chọn` : '';
   $('nowStar').hidden = !s.now?.key;
   star($('nowStar'), s.now?.favorite);
   $('download').hidden = !s.download;
@@ -709,10 +713,10 @@ function showState(s) {
   // Nút giọng ca sĩ chỉ bấm được với bài có thể có ca sĩ hát.
   const waiting = full && s.now?.noVoice && s.voice === null, level = s.voice ?? (waiting ? s.voiceWish : 1);
   const noSinger = !full || !(s.now.singer || s.now.noVoice);
-  $('voiceBox').title = noSinger ? 'Chỉ dùng được khi đang phát bài có ca sĩ hát' : '';
+  $('voiceBox').title = noSinger ? tr('Chỉ dùng được khi đang phát bài có ca sĩ hát') : '';
   for (const b of $('voice').children) { b.disabled = noSinger; b.setAttribute('aria-pressed', !noSinger && +b.dataset.voice === level); }
   $('guideNote').textContent = s.now?.guide ? `${s.now.guide}.` : '';
-  $('voiceNote').textContent = !waiting ? '' : s.setup || (s.now.split ? `Đang tách giọng ca sĩ ${s.now.split}%` : 'Đang chuẩn bị tách giọng ca sĩ');
+  $('voiceNote').textContent = !waiting ? '' : s.setup || (s.now.split ? tr`Đang tách giọng ca sĩ ${s.now.split}%` : tr('Đang chuẩn bị tách giọng ca sĩ'));
   newScorer(s);
   showScores(s);
   showQueue(s.queue);
@@ -731,8 +735,8 @@ function showState(s) {
   showQuick();
   const many = s.displays.length > 1;
   $('targetBox').hidden = !many;
-  fill($('target'), s.displays.map((d) => [`${d.label || 'Màn hình laptop'} ${d.width}×${d.height}`, d.id, d.id === s.stageTarget]));
-  $('extend').title = many ? '' : 'Chưa thấy màn hình ngoài. Nút này sẽ mở một cửa sổ rời để thử.';
+  fill($('target'), s.displays.map((d) => [`${d.label || tr('Màn hình laptop')} ${d.width}×${d.height}`, d.id, d.id === s.stageTarget]));
+  $('extend').title = many ? '' : tr('Chưa thấy màn hình ngoài. Nút này sẽ mở một cửa sổ rời để thử.');
 }
 
 kara.onState(showState);
@@ -742,7 +746,7 @@ kara.onStatus((s) => {
   followRecorder();
   if (status.state === 'playing') recordings.stop();
   const running = ['playing', 'buffering'].includes(status.state);
-  $('toggle').lastElementChild.textContent = running ? 'Dừng' : 'Phát'; setIcon($('toggle'), running ? 'pause' : 'play');
+  $('toggle').lastElementChild.textContent = running ? tr('Dừng') : tr('Phát'); setIcon($('toggle'), running ? 'pause' : 'play');
   $('time').textContent = fmt(status.time); $('total').textContent = fmt(status.duration);
   if (!seeking) { const p = status.duration ? status.time / status.duration : 0; $('seek').value = p * 1000; $('seek').style.setProperty('--p', `${p * 100}%`); }
 });
@@ -759,20 +763,20 @@ let outs = [], outNow = '';
 // Chọn loa ngay trong phần mềm: cắm dây HDMI thì Windows hay chuyển tiếng sang TV, chọn sẵn ở đây thì tiếng ở yên.
 function showSpeakers() {
   const want = state.options.speaker, here = !want || outs.includes(want);
-  fill($('speaker'), [[`Theo Windows${outNow ? ` (đang là ${outNow})` : ''}`, '', !want], ...outs.map((o) => [o, o, o === want]), ...(here ? [] : [[`${want} (chưa cắm)`, want, true]])]);
-  $('outputNote').textContent = !here ? `Chưa thấy ${want} nên tạm dùng loa của Windows. Cắm lại là tiếng tự về.` : want ? 'Tiếng luôn ra loa này, kể cả khi cắm thêm TV.' : outs.length > 1 ? 'Chọn sẵn một loa thì tiếng luôn ra loa đó, kể cả khi cắm thêm TV. Cắm dàn âm thanh vào là nó hiện trong danh sách này.' : '';
+  fill($('speaker'), [[tr`Theo Windows${outNow ? tr` (đang là ${outNow})` : ''}`, '', !want], ...outs.map((o) => [o, o, o === want]), ...(here ? [] : [[tr`${want} (chưa cắm)`, want, true]])]);
+  $('outputNote').textContent = !here ? tr`Chưa thấy ${want} nên tạm dùng loa của Windows. Cắm lại là tiếng tự về.` : want ? tr('Tiếng luôn ra loa này, kể cả khi cắm thêm TV.') : outs.length > 1 ? tr('Chọn sẵn một loa thì tiếng luôn ra loa đó, kể cả khi cắm thêm TV. Cắm dàn âm thanh vào là nó hiện trong danh sách này.') : '';
 }
 async function refreshDevices() {
   const all = await navigator.mediaDevices.enumerateDevices();
   const out = all.find((d) => d.kind === 'audiooutput' && d.deviceId === 'default') || all.find((d) => d.kind === 'audiooutput');
-  const label = out ? clean(out.label) : 'không có';
+  const label = out ? clean(out.label) : tr('không có');
   outs = [...new Set(all.filter((d) => d.kind === 'audiooutput' && !['default', 'communications'].includes(d.deviceId) && d.label).map((d) => clean(d.label)))]; outNow = label;
   if (state) showSpeakers();
   kara.saveResult('audioOutput', { label });
 
   const mics = all.filter((d) => d.kind === 'audioinput' && !['default', 'communications'].includes(d.deviceId));
   const wanted = mics.find((d) => d.deviceId === store.get()) || mics.find((d) => !LOOP.test(d.label) && !INSIDE.test(d.label)) || mics.find((d) => !LOOP.test(d.label));
-  $('mic').replaceChildren(...mics.map((d) => new Option(d.label || 'Micro', d.deviceId, false, d === wanted)));
+  $('mic').replaceChildren(...mics.map((d) => new Option(d.label || tr('Micro'), d.deviceId, false, d === wanted)));
   return wanted;
 }
 
@@ -793,25 +797,26 @@ async function startMic(deviceId) {
   recorder.plugMic(stream);
 }
 
+const NO_MIC = tr('Chưa thấy micro. Cắm micro, soundcard hoặc dàn karaoke vào máy là phần mềm tự nhận.');
 async function setupAudio() {
   try {
     await startMic();
     const wanted = await refreshDevices();
-    if (wanted) { await startMic(wanted.deviceId); if (/^Chưa thấy/.test($('guide').textContent)) $('guide').textContent = ''; return; }
+    if (wanted) { await startMic(wanted.deviceId); if ($('guide').textContent === NO_MIC) $('guide').textContent = ''; return; }
     stream.getTracks().forEach((t) => t.stop());
     analyser = null; recorder.plugMic(null);
-    $('guide').textContent = 'Chưa thấy micro. Cắm micro, soundcard hoặc dàn karaoke vào máy là phần mềm tự nhận.';
+    $('guide').textContent = NO_MIC;
   } catch (e) {
     analyser = null;
     $('guide').textContent = e.name === 'NotAllowedError'
-      ? 'Windows đang chặn micro. Vào Cài đặt > Quyền riêng tư > Micro và cho phép ứng dụng máy tính dùng micro.'
-      : 'Không mở được micro. Kiểm tra dây cắm rồi mở lại phần mềm.';
+      ? tr('Windows đang chặn micro. Vào Cài đặt > Quyền riêng tư > Micro và cho phép ứng dụng máy tính dùng micro.')
+      : tr('Không mở được micro. Kiểm tra dây cắm rồi mở lại phần mềm.');
     await refreshDevices().catch(() => {});
   }
 }
 $('mic').onchange = async (e) => {
   store.set(e.target.value);
-  try { await startMic(e.target.value); $('guide').textContent = ''; } catch { $('guide').textContent = 'Không mở được micro này.'; }
+  try { await startMic(e.target.value); $('guide').textContent = ''; } catch { $('guide').textContent = tr('Không mở được micro này.'); }
 };
 navigator.mediaDevices.addEventListener('devicechange', setupAudio);
 
@@ -831,7 +836,7 @@ setInterval(() => {
   if (history.length > 250) history.shift();
   $('micLevel').style.width = `${Math.max(0, Math.min(100, ((db + 70) / 65) * 100))}%`;
   const sung = p && db > gate;
-  $('note').textContent = sung ? noteName(frame.midi) : db > gate ? 'Chưa rõ nốt' : 'Chưa có tiếng';
+  $('note').textContent = sung ? noteName(frame.midi, tr) : db > gate ? tr('Chưa rõ nốt') : tr('Chưa có tiếng');
   $('hz').textContent = sung ? `${Math.round(p.hz)} Hz` : `${Math.round(db)} dB`;
   draw();
 }, 40);
@@ -861,17 +866,17 @@ function draw() {
 // ---------- Đo thử có hướng dẫn ----------
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function countdown(text, seconds) {
-  for (let s = seconds; s > 0; s--) { $('guide').textContent = `${text} Còn ${s} giây.`; await wait(1000); }
+  for (let s = seconds; s > 0; s--) { $('guide').textContent = tr`${text} Còn ${s} giây.`; await wait(1000); }
 }
 async function measure({ quietSeconds = 5, singSeconds = 8 } = {}) {
   if (!analyser) return;
   $('measure').disabled = true;
   recording = [];
-  await countdown('Giữ im lặng, cứ để nhạc chạy.', quietSeconds);
+  await countdown(tr('Giữ im lặng, cứ để nhạc chạy.'), quietSeconds);
   const quiet = summarize(recording, -200);
   gate = Math.min(-20, Math.max(-60, quiet.meanDb + 8));
   recording = [];
-  await countdown('Hát hoặc ngân "A" thật dài vào micro.', singSeconds);
+  await countdown(tr('Hát hoặc ngân "A" thật dài vào micro.'), singSeconds);
   const sing = summarize(recording, gate);
   recording = null;
   const above = sing.loudRatio > 0.3 && sing.voicedRatio > 0.5;
@@ -885,10 +890,10 @@ async function measure({ quietSeconds = 5, singSeconds = 8 } = {}) {
   };
   kara.saveResult('mic', result);
   $('guide').textContent = above
-    ? `Đo được. Nốt ngân dài nhất ${result.longestNoteSeconds} giây, quanh ${noteName(sing.longestNoteMidi)}.`
+    ? tr`Đo được. Nốt ngân dài nhất ${result.longestNoteSeconds} giây, quanh ${noteName(sing.longestNoteMidi, tr)}.`
     : sing.loudRatio <= 0.3
-      ? 'Tiếng hát chưa lớn hơn nhạc nền. Hãy để micro xa loa hơn hoặc giảm nhạc trong đường micro, rồi đo lại.'
-      : 'Có tiếng nhưng chưa đo được cao độ. Hãy ngân một nốt dài và đo lại.';
+      ? tr('Tiếng hát chưa lớn hơn nhạc nền. Hãy để micro xa loa hơn hoặc giảm nhạc trong đường micro, rồi đo lại.')
+      : tr('Có tiếng nhưng chưa đo được cao độ. Hãy ngân một nốt dài và đo lại.');
   $('measure').disabled = false;
 }
 $('measure').onclick = () => measure();

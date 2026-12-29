@@ -137,7 +137,7 @@
     <h1>Thu âm</h1>
     <label class="check"><input type="checkbox" id="recordOn"> Thu âm các bài hát</label>
     <p id="recordNote" class="muted" role="status"></p>
-    <h2>Bản thu</h2>
+    <h2>Các bản thu</h2>
     <p id="recordEmpty" class="muted">Chưa có bản thu nào. Bật thu âm rồi hát một bài.</p>
     <ul id="recordings"></ul>
     <p class="muted">Bản thu chưa lưu tự xóa sau 24 giờ. File đã lưu nằm trong thư mục Nhạc, mục KaraPC.</p>
@@ -217,9 +217,15 @@
         <p id="guide" role="status"></p>
       </div>
       <div>
+        <h1>Ngôn ngữ (Language)</h1>
+        <div class="seg" id="lang" role="group" aria-label="Ngôn ngữ"><button data-lang="vi">Tiếng Việt</button><button data-lang="en">English</button></div>
+        <p id="langNote" role="status"></p>
         <h1>Giao diện</h1>
-        <div class="seg" id="theme" role="group" aria-label="Giao diện"><button data-theme="toi">Tối</button><button data-theme="sang">Sáng</button></div>
+        <div class="seg" id="theme" role="group" aria-label="Giao diện"><button data-theme="sang">Sáng</button><button data-theme="toi">Tối</button><button data-theme="may">Hệ thống</button></div>
         <div id="backBox"><h2 id="backTitle">Kiểu nền</h2><div id="back" role="group" aria-labelledby="backTitle"></div></div>
+        <h1>Màn hình ngoài</h1>
+        <label class="check"><input type="checkbox" id="autoExtend"> Mở phần mềm là chiếu ra màn hình ngoài</label>
+        <p class="muted">Chưa cắm màn hình ngoài thì phần mềm mở ở chế độ một cửa sổ.</p>
         <h1>Màn hình chờ</h1>
         <form id="wallForm" class="row"><label class="stack">Video nền khi chưa hát<input id="wall" type="text" placeholder="Dán link YouTube, để trống là không dùng" autocomplete="off"></label><button>Lưu</button></form>
         <p id="wallNote" class="muted">Video phát trực tuyến, tắt tiếng, không tải về máy.</p>

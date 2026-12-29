@@ -131,9 +131,19 @@ module.exports = async function run(k) {
     await k.moveStore(was); m.back = place.size(was).count; m.gone = !fs.existsSync(to); fs.rmSync(path.dirname(to), { recursive: true, force: true });
     m.ok = !!(typeof m.busy === 'string' && m.before.count > 0 && m.there.count === m.before.count && m.left === 0 && m.shown.includes(to) && m.plays && m.back >= m.before.count && m.gone);
   }
+
+  // 11. Giao diện theo Windows. Đổi sang tiếng Anh rồi trở lại, đang có bài thì chưa cho đổi.
+  const n = t.language = {}, { nativeTheme } = require('electron');
+  await inPanel(`kara.options({ theme: 'may' })`); n.look = `${nativeTheme.themeSource} ${state.look.theme} ${await inPanel('document.documentElement.dataset.theme')}`; n.system = n.look.startsWith('system') && (state.look.theme === 'toi') === nativeTheme.shouldUseDarkColors; await inPanel(`kara.options({ theme: 'toi' })`);
+  const page = (run, code) => Promise.race([run(code).catch(() => ''), wait(1000)]), speak = async (l, tab) => { inPanel(`kara.options({ lang: '${l}' })`).catch(() => {}); return until(async () => (await page(onStage, 'document.documentElement.lang + document.readyState')) === `${l}complete` && (await page(inPanel, `document.getElementById('tab-songs').textContent`)) === tab, 10000); };
+  act({ name: 'add', key: keys['Hạ'] }); await until(() => playing(0.3), 15000); n.busy = (await inPanel(`kara.options({ lang: 'en' })`)).error; await stop();
+  n.en = await speak('en', 'Songs'); await wait(800); n.idle = await see('card'); n.queue = await inPanel(`document.getElementById('empty').textContent`); n.phone = /<html lang="en">[\s\S]*Queue/.test(await (await fetch(`http://127.0.0.1:${state.phone.port}/`)).text()); await shot('tieng-anh');
+  act({ name: 'add', key: keys['Hạ'], by: 'Lan' }); n.plays = await until(() => playing(0.3), 15000); await wait(300); n.now = await inPanel(`document.getElementById('nowBy').textContent`); await shot('tieng-anh-hat'); await stop();
+  n.vi = await speak('vi', 'Chọn bài');
+  n.ok = !!(n.system && n.busy && n.en && /Pick a song to start/.test(n.idle) && /^No songs yet/.test(n.queue) && n.phone && n.plays && n.now === 'Picked by Lan' && n.vi);
   k.shelf.remove(converter.list().map((x) => x.key).filter((x) => Object.values(keys).includes(x))); fs.rmSync(dir, { recursive: true, force: true });
   results.finished = new Date().toISOString();
-  t.ok = ['folder', 'convert', 'lists', 'queue', 'audio', 'show', 'pin', 'backup'].every((x) => t[x].ok) && (!t.advice || t.advice.ok) && (!t.store || t.store.ok);
+  t.ok = ['folder', 'convert', 'lists', 'queue', 'audio', 'show', 'pin', 'backup', 'language'].every((x) => t[x].ok) && (!t.advice || t.advice.ok) && (!t.store || t.store.ok);
   k.save();
   console.log(JSON.stringify(t, null, 1));
   return t.ok;
