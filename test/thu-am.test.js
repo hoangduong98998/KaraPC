@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path');
 const { createRecordings } = require('../lib/record');
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (ok) => { for (let i = 0; i < 500 && !ok(); i++) await wait(10); }; // ổ đĩa chậm thì chờ tới khi ghi xong
 
 test('cất bản thu, đo mức giọng, bỏ bản quá ngắn, xóa sau 24 giờ', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thu-')); let clock = Date.now(), args = null;
@@ -11,11 +11,11 @@ test('cất bản thu, đo mức giọng, bỏ bản quá ngắn, xóa sau 24 gi
   const id = r.begin({ title: 'Diễm: Xưa?', by: 'Lan', rate: 8000 });
   for (let s = 0; s < 20; s++) r.chunk(id, second.buffer);
   r.chunk('khac', second.buffer); r.score(91); r.end(id);
-  await wait(100);
+  await until(() => r.list().length);
   const [one] = r.list();
   assert.equal(one.seconds, 20); assert.equal(one.score, 91);
   assert.ok(Math.abs(r.open(id).gain - 10) < 0.2, 'giọng nhỏ hơn nhạc 8 lần thì được nâng lên');
-  const short = r.begin({ title: 'Ngắn', rate: 8000 }); r.chunk(short, second.buffer); r.end(short); await wait(100);
+  const short = r.begin({ title: 'Ngắn', rate: 8000 }); r.chunk(short, second.buffer); r.end(short); await until(() => !fs.existsSync(path.join(dir, 'ban-thu-tam', `${short}.pcm`)));
   assert.equal(r.list().length, 1);
   const { name, code } = await r.mix(id, { voice: 1, music: 0.8, lag: 0.12 });
   assert.match(name, /^Diễm Xưa - Lan \d{4}-\d\d-\d\d \d\dh\d\d\.m4a$/);

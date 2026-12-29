@@ -8,7 +8,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: phat-hanh
+  group: phat-hanh-${{ github.ref }}
 jobs:
   phat-hanh:
     runs-on: windows-latest
