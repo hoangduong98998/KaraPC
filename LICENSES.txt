@@ -1,0 +1,36 @@
+KaraPC dùng giấy phép GNU GPL 3.0, xem file LICENSE. Các thành phần dưới đây giữ giấy phép riêng của chúng.
+
+ui/vendor/SignalsmithStretch.mjs: signalsmith-stretch 1.3.2, giấy phép MIT, https://www.npmjs.com/package/signalsmith-stretch
+ui/vendor/qrcode.mjs: qrcode-generator 2.0.4, giấy phép MIT, https://www.npmjs.com/package/qrcode-generator
+ui/tieng: tiếng thu thật từ Freesound, giấy phép CC0, bản cắt 5 giây trong bộ ESC-50 (https://github.com/karolpiczak/ESC-50)
+  vo-tay.wav: Small Crowd Clapping 2, tác giả snakebarney, https://freesound.org/people/snakebarney/sounds/138114/
+  ho-reo.wav: Bye_Bye_Claps_ses1, tác giả freesound, https://freesound.org/people/freesound/sounds/25292/
+  khan-gia.wav: cheering and clapping crowd 1, tác giả AlaskaRobotics, https://freesound.org/people/AlaskaRobotics/sounds/221568/
+Đi kèm bộ cài: Electron 45.8.2 (MIT, https://github.com/electron/electron), xem LICENSE.electron.txt và LICENSES.chromium.html
+Tải khi chạy lần đầu, không nằm trong bộ cài: yt-dlp (mã nguồn Unlicense, bản .exe đóng gói theo GPL 3 trở lên, https://github.com/yt-dlp/yt-dlp), FFmpeg qua ffmpeg-static b6.1.1 (GPL, https://github.com/eugeneware/ffmpeg-static)
+Tải khi tách giọng ca sĩ lần đầu, không nằm trong bộ cài: onnxruntime-node 1.31.1 (MIT, Microsoft, https://github.com/microsoft/onnxruntime), mô hình UVR-MDX-NET-Inst_HQ_3 của Ultimate Vocal Remover và các tác giả mô hình (MIT, https://github.com/Anjok07/ultimatevocalremovergui)
+ui/vendor/icons.svg: hình nút của Lucide (lucide-static 1.96.0), giấy phép ISC, https://lucide.dev (xem Lucide-LICENSE.txt)
+ui/vendor/chu-*.woff2: chữ Be Vietnam Pro, giấy phép SIL OFL 1.1, https://github.com/bettergui/BeVietnamPro (xem BeVietnamPro-LICENSE.txt)
+
+Giấy phép MIT của signalsmith-stretch và qrcode-generator
+
+Copyright (c) 2022 Geraint Luff / Signalsmith Audio Ltd.
+Copyright (c) 2009 Kazuhiko Arase
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

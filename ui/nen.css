@@ -1,0 +1,29 @@
+/* Kiểu nền cho giao diện tối. Mỗi kiểu có màu nền, màu thanh tiêu đề (khớp với BACKS trong main.js) và họa tiết. Họa tiết để thật tối cho chữ dễ đọc.
+   data-nen đặt ở thẻ html để đổi cả phần mềm, và ở từng ô mẫu trong thẻ Cài đặt. */
+[data-nen] { --art: none; --art-size: cover; --art-at: center; }
+[data-nen=tron] { --bg: #0f0f0f; --bar: #181818; }
+[data-nen=ruou] { --bg: #14070a; --bar: #21090e; --pop: #2a1015; --field: #0b0304; --well: #0e0507; --picked: #4a141a;
+  --art: radial-gradient(120% 95% at 8% 0%, #6b1220 0%, #3a0c15 38%, transparent 74%), radial-gradient(90% 80% at 100% 100%, #4b1a0c 0%, transparent 65%); }
+[data-nen=dem] { --bg: #070d18; --bar: #0b1524; --pop: #101d31; --field: #03070e; --well: #050a13; --picked: #1d2c47;
+  --art: radial-gradient(110% 90% at 90% 0%, #164a78 0%, #0f2a4a 40%, transparent 76%), radial-gradient(90% 80% at 0% 100%, #2b2160 0%, transparent 62%); }
+[data-nen=ngoc] { --bg: #06120f; --bar: #0a1c18; --pop: #0e2621; --field: #020806; --well: #040c0a; --picked: #143b33;
+  --art: radial-gradient(110% 90% at 10% 0%, #0f5e50 0%, #0b332c 42%, transparent 76%), radial-gradient(90% 80% at 100% 100%, #42430f 0%, transparent 60%); }
+[data-nen=den] { --bg: #0d0909; --bar: #170d0c; --pop: #241615; --field: #060303; --well: #0a0505; --picked: #43171a; --art: url(nen/den.svg); }
+[data-nen=loa] { --bg: #0e0f11; --bar: #17191c; --pop: #202327; --field: #050607; --well: #08090a; --picked: #33262a; --art-size: 100% 100%, 12px 12px, 12px 12px, auto; --art-at: 0 0, 0 0, 6px 6px, 0 0;
+  --art: radial-gradient(75% 85% at 50% 42%, transparent 0%, rgb(14 15 17 / .92) 100%), radial-gradient(circle, #34383e 2px, transparent 2.6px), radial-gradient(circle, #34383e 2px, transparent 2.6px), linear-gradient(#0a0b0c, #0a0b0c); }
+#back [data-nen=loa] { --art-size: 100% 100%, 7px 7px, 7px 7px, auto; --art-at: 0 0, 0 0, 3.5px 3.5px, 0 0; }
+[data-nen=song] { --bg: #0b0d14; --bar: #131622; --pop: #1b1f2e; --field: #04050a; --well: #07080e; --picked: #3a2330;
+  --art: url(nen/song.svg), linear-gradient(160deg, #1b2036 0%, #0b0d14 62%); }
+[data-nen=trong] { --bg: #110b06; --bar: #1c1209; --pop: #281b0f; --field: #080402; --well: #0c0704; --picked: #4a2413;
+  --art: url(nen/trong.svg), radial-gradient(80% 90% at 70% 56%, #3f2510 0%, transparent 72%); }
+/* Nền có màu hoặc họa tiết thì các ô phím và cột bên dùng màu trong để nền hiện qua. */
+[data-nen]:not([data-nen=tron]) { --panel: rgb(255 255 255 / .055); --key: rgb(255 255 255 / .11); --over: rgb(255 255 255 / .19); --line: rgb(255 255 255 / .11); --hole: rgb(255 255 255 / .09); --edge: rgb(255 255 255 / .3); --track: rgb(255 255 255 / .32); --muted: #b9b4b2; --dock: rgb(0 0 0 / .34); }
+html[data-nen] body, #back i { background-color: var(--bg); background-image: var(--art); background-size: var(--art-size); background-position: var(--art-at); }
+
+/* Ô chọn kiểu nền */
+#back { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
+#back button { flex-direction: column; gap: 6px; min-height: 0; padding: 0 0 2px; background: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+#back button i { width: 100%; aspect-ratio: 16 / 10; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
+#back button:hover i { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4); }
+#back [aria-pressed=true] { color: var(--text); font-weight: 600; }
+#back [aria-pressed=true] i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold); }

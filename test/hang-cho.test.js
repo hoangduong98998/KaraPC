@@ -1,0 +1,74 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('path');
+const { createQueue } = require('../lib/queue');
+const { rank } = require('../lib/net');
+const { createSearch, createSuggest, wordFor, toSongs } = require('../lib/search');
+const { createRemote, newToken } = require('../lib/remote');
+
+test('hàng chờ: thêm, ưu tiên, đổi chỗ, bỏ và lấy bài', () => {
+  let changes = 0;
+  const q = createQueue({ onChange: () => changes++ });
+  const [a, b, c] = ['A', 'B', 'C'].map((t) => q.add({ id: t.repeat(11), title: `  Bài\n ${t} `, by: 'x'.repeat(99) }));
+  assert.strictEqual(a.title, 'Bài A');
+  assert.strictEqual(a.by.length, 24);
+  assert.ok(q.move(c.qid, -1) && q.toFront(c.qid));
+  assert.deepStrictEqual(q.list().map((i) => i.title), ['Bài C', 'Bài A', 'Bài B']);
+  assert.strictEqual(q.move(c.qid, -1), false);
+  assert.strictEqual(q.remove(b.qid).title, 'Bài B');
+  assert.strictEqual(q.remove(999), null);
+  assert.strictEqual(q.take().title, 'Bài C');
+  assert.strictEqual(q.next().title, 'Bài A');
+  q.take();
+  assert.strictEqual(q.take(), null);
+  assert.ok(changes > 5);
+});
+test('chọn đúng địa chỉ Wi-Fi, bỏ qua mạng ảo', () => {
+  const v4 = (address) => [{ family: 'IPv4', internal: false, address }];
+  const list = rank({ 'vEthernet (WSL)': v4('172.20.0.1'), 'VirtualBox Host-Only': v4('192.168.56.1'), 'Wi-Fi': v4('192.168.1.20'), Ethernet: v4('169.254.3.4'), lo: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }] }, '192.168.1.20');
+  assert.strictEqual(list[0].address, '192.168.1.20');
+  assert.ok(!list.some((a) => a.address.startsWith('169.') || a.address.startsWith('127.')));
+});
+test('tìm bài: tự thêm chữ karaoke, bỏ livestream, nhớ kết quả', async () => {
+  assert.strictEqual(wordFor('diễm xưa'), 'diễm xưa karaoke');
+  assert.strictEqual(wordFor('Diễm xưa KARAOKE tone nam'), 'Diễm xưa KARAOKE tone nam');
+  assert.strictEqual(wordFor('diễm xưa', 'lyrics'), 'diễm xưa lyrics');
+  assert.strictEqual(wordFor('diễm xưa', 'all'), 'diễm xưa');
+  assert.strictEqual(toSongs({ entries: [{ id: 'aaaaaaaaaaa', title: 'live', duration: null }, { id: 'UCkenh', duration: 3 }, null] }).length, 0);
+  const calls = [];
+  const search = createSearch({ tools: { ensure: async () => {}, yt: async (args) => { calls.push(args.at(-1)); return JSON.stringify({ entries: [{ id: 'aaaaaaaaaaa', title: 'T', channel: 'K', duration: 61.4, view_count: 1500 }] }); } } });
+  assert.deepStrictEqual(await search(' diễm   xưa '), [{ id: 'aaaaaaaaaaa', title: 'T', channel: 'K', duration: 61, views: 1500 }]);
+  await search('Diễm xưa');
+  await search('Diễm xưa', 'lyrics', 8);
+  assert.deepStrictEqual(calls, ['ytsearch24:diễm xưa karaoke', 'ytsearch8:Diễm xưa lyrics']);
+});
+test('gợi ý khi gõ: bỏ chữ karaoke, không lặp, nhớ kết quả, link thì không gợi ý', async () => {
+  let asked = 0;
+  const suggest = createSuggest({ fetch: async (url) => { asked++; assert.match(url, /q=di%E1%BB%85m/); return new Response(JSON.stringify(['diễm', ['diễm xưa karaoke', 'Diễm Xưa', 'diễm xưa khánh ly', 'karaoke']])); } });
+  assert.deepStrictEqual(await suggest('Diễm '), ['diễm xưa', 'diễm xưa khánh ly']);
+  await suggest('diễm');
+  assert.deepStrictEqual([await suggest('d'), await suggest('https://youtu.be/abc'), asked], [[], [], 1]);
+});
+test('điện thoại: cần đúng mã, nhận trạng thái ngay, đổi mã thì ngắt', async () => {
+  const token = newToken(), acts = [];
+  const r = createRemote({ root: path.join(__dirname, '..'), token, snapshot: () => ({ queue: [] }), act: (c) => { if (c.name === 'hong') throw new Error('Không có lệnh này.'); acts.push(c); return {}; }, search: async (q) => [q] });
+  const at = `http://127.0.0.1:${await r.listen(0, '127.0.0.1')}`;
+  const post = (p, body, code = token) => fetch(at + p, { method: 'POST', headers: { 'X-Kara': code }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  assert.strictEqual((await fetch(at + '/')).status, 200);
+  assert.strictEqual((await fetch(at + '/../main.js')).status, 404);
+  assert.strictEqual((await post('/api/act', { name: 'skip' }, 'sai')).status, 403);
+  assert.strictEqual((await fetch(`${at}/api/act?k=${token}`, { method: 'POST', body: '{"name":"skip"}' })).status, 405, 'mã trên địa chỉ không đủ để gửi lệnh');
+  assert.strictEqual((await post('/api/act', { name: 'hong' })).status, 400);
+  assert.strictEqual((await post('/api/act', '{hỏng')).status, 400);
+  assert.deepStrictEqual(await (await post('/api/search', { q: 'x' })).json(), { songs: ['x'] });
+  assert.strictEqual((await post('/api/act', { name: 'skip' })).status, 200);
+  assert.strictEqual(acts.length, 1);
+  await assert.rejects(post('/api/act', 'x'.repeat(20000)));
+  const events = await fetch(`${at}/api/events?k=${token}`), reader = events.body.getReader();
+  assert.match(new TextDecoder().decode((await reader.read()).value), /"queue":\[\]/);
+  assert.strictEqual(r.count(), 1);
+  r.setToken(newToken());
+  while (!(await reader.read()).done);
+  assert.strictEqual((await post('/api/act', { name: 'skip' })).status, 403);
+  r.close();
+});

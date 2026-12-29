@@ -1,0 +1,67 @@
+{
+  "name": "karapc",
+  "productName": "KaraPC",
+  "version": "1.1.0",
+  "description": "Phần mềm hát karaoke cho Windows: tìm bài trên YouTube, chấm điểm, chọn bài bằng điện thoại, chiếu ra TV",
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/hoangduong98998/KaraPC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hoangduong98998/KaraPC.git"
+  },
+  "bugs": "https://github.com/hoangduong98998/KaraPC/issues",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "test": "node --test \"test/*.test.*\""
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  },
+  "author": {
+    "name": "Dương Huy Hoàng",
+    "url": "https://github.com/hoangduong98998"
+  },
+  "build": {
+    "appId": "com.karapc.desktop",
+    "productName": "KaraPC",
+    "copyright": "Copyright © 2026 Dương Huy Hoàng",
+    "asar": false,
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "ui/**",
+      "test/tu-kiem-tra*.js",
+      "LICENSE",
+      "LICENSES.txt"
+    ],
+    "directories": {
+      "output": "dong-goi"
+    },
+    "electronLanguages": [
+      "en-US",
+      "vi"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "ui/logo.ico",
+      "artifactName": "KaraPC-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "KaraPC",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false,
+      "uninstallDisplayName": "KaraPC"
+    }
+  }
+}

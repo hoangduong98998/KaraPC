@@ -1,0 +1,211 @@
+import { dress, icon, setIcon } from './icons.js';
+const $ = (id) => document.getElementById(id);
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* chế độ riêng tư */ } } };
+
+dress();
+
+// Mã phiên nằm sau dấu # nên không bị gửi đi khi mở trang.
+if (location.hash.length > 1) { store.set('ma', location.hash.slice(1)); }
+const code = location.hash.slice(1) || store.get('ma');
+let state = null;
+// Mỗi điện thoại có một mã riêng: để chỉ bỏ được một phiếu, và khách chỉ bỏ được bài do mình chọn.
+let who = store.get('may'), voted = null;
+if (!who) { who = Math.random().toString(36).slice(2, 14); store.set('may', who); }
+
+async function call(path, body) {
+  let r;
+  try { r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Kara': code, 'X-May': who, ...(store.get('chu') && { 'X-Chu': store.get('chu') }) }, body: JSON.stringify(body) }); } catch { throw new Error('Mất kết nối với máy tính.'); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+const problem = (text) => { $('problem').hidden = !text; $('problem').textContent = text || ''; };
+const act = async (name, args) => { try { const r = await call('act', { ...args, name }); problem(''); return r; } catch (e) { problem(e.message); return false; } };
+
+const TABS = ['find', 'queue', 'control', 'cheer'];
+for (const id of TABS) $('tab-' + id).onclick = () => { for (const t of TABS) { $('view-' + t).hidden = t !== id; if (t === id) $('tab-' + t).setAttribute('aria-current', 'page'); else $('tab-' + t).removeAttribute('aria-current'); } scrollTo(0, 0); };
+
+// Tên chỉ hỏi một lần, sau đó thu lại thành một dòng.
+function showName(edit) {
+  const ten = store.get('ten');
+  $('nameBox').hidden = !!ten && !edit; $('hello').hidden = !$('nameBox').hidden;
+  $('hello').replaceChildren(`Chọn bài với tên ${ten}`, el('button', { textContent: 'Đổi tên', onclick: () => { showName(true); $('name').focus(); } }));
+}
+$('name').value = store.get('ten');
+$('name').oninput = (e) => store.set('ten', e.target.value.trim());
+$('name').onchange = () => showName();
+showName();
+
+const views = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} T` : n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} Tr` : n >= 1e3 ? `${Math.round(n / 1e3)} N` : String(n)).replace('.', ',') + ' lượt xem';
+let asked = 0, list = null, kind = store.get('loai') || 'karaoke'; // list: danh sách đang mở
+function showKinds() { for (const b of $('kinds').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.kind ? !list && b.dataset.kind === kind : b.dataset.list === (list?.startsWith('list:') ? 'lists' : list)); }
+showKinds();
+const star = (b, on) => { setIcon(b, 'star'); b.ariaLabel = on ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'; b.classList.toggle('on', !!on); };
+function showSongs(songs, empty) {
+  $('note').textContent = songs.length ? '' : empty;
+  $('results').className = '';
+  $('results').replaceChildren(...songs.map((s) => {
+    const pick = s.key ? { key: s.key } : { song: s };
+    const mark = el('button', { className: 'star', onclick: async () => { if (await act('favorite', { ...pick, on: !s.favorite })) star(mark, s.favorite = !s.favorite); } });
+    star(mark, s.favorite); mark.classList.add('host');
+    const plus = el('button', { className: 'add primary', ariaLabel: `Thêm ${s.title}`, onclick: async () => {
+      plus.disabled = true;
+      const r = await act('add', { ...pick, by: $('name').value.trim() });
+      if (r) { mine.add(r.qid); store.set('bai', [...mine].slice(-60).join()); queueKey = ''; show(state); setIcon(plus, 'check'); plus.classList.add('done'); setTimeout(() => { setIcon(plus, 'plus'); plus.classList.remove('done'); plus.disabled = false; }, 1500); } else plus.disabled = false;
+    } });
+    setIcon(plus, 'plus');
+    return el('li', {},
+      el('div', { className: 'shot' }, el('img', { src: s.id ? `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg` : '', alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: (e) => { e.target.style.visibility = 'hidden'; } }), ...(s.duration ? [el('span', { textContent: fmt(s.duration) })] : []), mark),
+      el('div', { className: 'text' }, el('b', { textContent: s.title }), el('span', { textContent: s.times ? `Đã hát ${s.times} lần` : [s.channel, s.views ? views(s.views) : ''].filter(Boolean).join(' · ') })), plus);
+  }));
+}
+// Hỏi máy tính một danh sách bài. Bỏ kết quả đến muộn khi người dùng đã bấm việc khác.
+async function load(path, body, wait, empty) {
+  const mine = ++asked;
+  closeSuggest();
+  $('note').textContent = wait;
+  $('results').replaceChildren(); scrollTo(0, 0);
+  try { const { songs } = await call(path, body); if (mine === asked) showSongs(songs, empty); } catch (err) { if (mine === asked) $('note').textContent = `Chưa lấy được. ${err.message}`; }
+}
+function find(q) {
+  q = q.trim();
+  if (!q) return;
+  $('query').value = q; $('query').blur();
+  list = null; showKinds();
+  load('search', { q, kind }, 'Đang tìm...', 'Không thấy bài nào. Thử gõ ngắn hơn hoặc thêm tên ca sĩ.');
+}
+$('find').onsubmit = (e) => { e.preventDefault(); find($('query').value); };
+$('kinds').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.kind) { kind = b.dataset.kind; store.set('loai', kind); const was = list; list = null; showKinds(); if ($('query').value.trim()) find($('query').value); else if (was) { asked++; $('note').textContent = ''; $('results').replaceChildren(); } return; }
+  list = b.dataset.list; showKinds();
+  if (list === 'lists') return showLists();
+  load('library', { kind: list, text: '' }, list === 'advice' ? 'Đang tìm bài hợp với các bài vừa hát...' : '', { saved: 'Chưa có bài nào đã tải.', sung: 'Chưa có bài nào đã hát.', advice: 'Chưa có gợi ý. Hát vài bài rồi xem lại nhé.', folder: 'Chưa có bài nào trong thư mục nhạc.', favorite: 'Chưa có bài yêu thích.' }[list]);
+};
+// Danh sách riêng: tạo trên máy tính, chọn bài được trên điện thoại.
+function showLists() {
+  asked++; closeSuggest();
+  const all = state?.lists || [];
+  $('note').textContent = all.length ? '' : 'Chưa có danh sách nào. Tạo trên máy tính, ở mục Danh sách.';
+  $('results').className = 'lists';
+  $('results').replaceChildren(...all.map((l) => el('li', {}, el('button', { onclick: async () => { list = `list:${l.id}`; await load('library', { kind: list, text: '' }, '', 'Danh sách này chưa có bài nào.'); } }, icon('list-music'), el('b', { textContent: l.name }), el('span', { textContent: `${l.count} bài` })),
+    el('button', { className: 'add primary', ariaLabel: `Thêm cả danh sách ${l.name}`, onclick: async () => { const r = await act('list-sing', { id: l.id, by: $('name').value.trim() }); if (r) $('note').textContent = `Đã thêm ${r.count} bài.`; } }, icon('plus')))));
+  scrollTo(0, 0);
+}
+
+// Gợi ý khi đang gõ.
+let typing = 0;
+function closeSuggest() { typing++; $('suggest').hidden = true; $('under').hidden = $('results').hidden = false; }
+$('query').oninput = async () => {
+  const text = $('query').value.trim(), mine = ++typing;
+  if (text.length < 2 || /^https?:/i.test(text)) return closeSuggest();
+  await new Promise((r) => setTimeout(r, 150));
+  if (mine !== typing) return;
+  let hints = [];
+  try { hints = (await call('suggest', { q: text })).list; } catch { return; } // không có gợi ý thì vẫn tìm bình thường
+  if (mine !== typing) return;
+  if (!hints.length) return closeSuggest();
+  $('suggest').hidden = false; $('under').hidden = $('results').hidden = true;
+  $('suggest').replaceChildren(...hints.map((h) => {
+    const words = el('span'), same = h.startsWith(text.toLowerCase()) ? text.length : 0;
+    words.append(h.slice(0, same), el('b', { textContent: h.slice(same) }));
+    return el('li', { onclick: () => find(h) }, icon('search'), words, el('button', { type: 'button', ariaLabel: `Đưa "${h}" lên ô tìm`, onclick: (e) => { e.stopPropagation(); $('query').value = h + ' '; $('query').focus(); $('query').oninput(); } }, icon('arrow-up-left')));
+  }));
+};
+
+for (const id of ['toggle', 'restart', 'skip']) $(id).onclick = () => act(id);
+$('miniToggle').onclick = () => act('toggle');
+$('miniSkip').onclick = () => act('skip');
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-effect]'); if (b) act('effect', { effect: b.dataset.effect }); });
+$('emoji').append(...['❤️', '👏', '🔥', '🎉', '😂', '😍', '🌹', '🍻'].map((emoji) => el('button', { textContent: emoji, onclick: () => act('emoji', { emoji }) })));
+$('say').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('words').value.trim();
+  if (!text) return;
+  try { await call('act', { name: 'say', text, by: $('name').value.trim() }); $('words').value = ''; $('sayNote').textContent = 'Đã gửi lên màn hình.'; } catch (err) { $('sayNote').textContent = err.message; }
+};
+$('keyDown').onclick = () => act('key', { value: state.key - 1 });
+$('keyUp').onclick = () => act('key', { value: state.key + 1 });
+$('slower').onclick = () => act('rate', { value: state.rate - 5 });
+$('faster').onclick = () => act('rate', { value: state.rate + 5 });
+for (const b of document.querySelectorAll('[data-who]')) b.onclick = () => act('tone', { who: b.dataset.who });
+$('greet').onsubmit = async (e) => { e.preventDefault(); if (await act('greet', { text: $('greetText').value })) $('greetText').value = ''; };
+
+// ---------- Chủ phòng và khách ----------
+const mine = new Set(store.get('bai').split(',').filter(Boolean).map(Number)); // các bài do điện thoại này chọn
+let host = true, guestMode = null, queueKey = '', boardKey = '', ownKey = '';
+async function checkHost() { try { host = (await call('host', {})).host; } catch { return; } if (!host) store.set('chu', ''); showHost(); }
+function showHost() {
+  $('lock').hidden = host; $('host').hidden = !host;
+  for (const e of document.querySelectorAll('form.host')) e.hidden = !host;
+  document.body.classList.toggle('guest', !host);
+  queueKey = ''; if (state) show(state);
+}
+$('lock').onsubmit = async (e) => {
+  e.preventDefault();
+  try { const r = await call('host', { pin: $('pin').value.trim() }); store.set('chu', r.key); $('pin').value = $('lockNote').textContent = ''; host = true; showHost(); } catch (err) { $('lockNote').textContent = err.message; }
+};
+let volumeTimer = null, touching = false;
+$('volume').oninput = (e) => { touching = true; clearTimeout(volumeTimer); const value = +e.target.value; volumeTimer = setTimeout(() => { touching = false; act('volume', { value }); }, 120); };
+
+[...$('vote').children].forEach((b, side) => { b.onclick = async () => { if (await act('vote', { side, who })) { voted = side; show(state); } }; });
+
+function show(s) {
+  state = s;
+  document.documentElement.dataset.theme = s.theme;
+  if (s.guest !== guestMode) { guestMode = s.guest; checkHost(); }
+  document.querySelector('[data-list=folder]').hidden = !s.folder;
+  $('mini').hidden = !s.now;
+  $('now').textContent = s.now?.title || '';
+  $('nowBy').textContent = s.opening ? 'Đang mở bài' : s.now?.by ? `${s.now.by} chọn` : '';
+  $('count').textContent = s.queue.length || '';
+  $('empty').hidden = s.queue.length > 0;
+  const key = JSON.stringify(s.queue);
+  if (key !== queueKey) {
+    queueKey = key;
+    $('queue').replaceChildren(...s.queue.map((q, i) => el('li', {}, el('i', { textContent: i + 1 }),
+      el('div', {}, el('b', { textContent: q.title }), el('span', { textContent: [q.by && `${q.by} chọn`, q.type === 'file' ? '' : q.ready ? 'Đã tải' : q.percent !== null ? `Đang tải ${q.percent}%` : 'Chờ tải'].filter(Boolean).join(' · ') })),
+      i && host ? el('button', { ariaLabel: `Hát trước: ${q.title}`, title: 'Hát trước', onclick: () => act('first', { qid: q.qid }) }, icon('arrow-up')) : el('i'),
+      host || mine.has(q.qid) ? el('button', { ariaLabel: `Bỏ ${q.title}`, title: 'Bỏ', onclick: () => act('remove', { qid: q.qid }) }, icon('x')) : el('i'))));
+  }
+  $('voteBox').hidden = !s.duel;
+  if (!s.duel) voted = null;
+  else [...$('vote').children].forEach((b, i) => { b.textContent = `${s.duel.names[i]} (${s.duel.votes[i]})`; b.setAttribute('aria-pressed', voted === i); });
+  $('tab-cheer').lastElementChild.textContent = s.duel ? 'Bình chọn' : 'Cổ vũ';
+  $('toggle').lastElementChild.textContent = $('miniToggle').ariaLabel = s.playing ? 'Dừng' : 'Phát';
+  for (const id of ['toggle', 'miniToggle']) setIcon($(id), s.playing ? 'pause' : 'play');
+  $('toggle').disabled = $('restart').disabled = !s.now;
+  $('skip').disabled = !s.now && !s.queue.length;
+  $('key').textContent = s.key > 0 ? `+${s.key}` : s.key;
+  $('keyDown').disabled = !s.now?.full || s.key <= -6;
+  $('keyUp').disabled = !s.now?.full || s.key >= 6;
+  $('rate').textContent = `${s.rate}%`;
+  $('slower').disabled = !s.now?.full || s.rate <= 80;
+  $('faster').disabled = !s.now?.full || s.rate >= 120;
+  for (const b of document.querySelectorAll('[data-who]')) b.disabled = !s.now?.full;
+  const video = s.visual; // trình phát chính thức của YouTube không cho vẽ đè lên hình
+  $('cheerNote').hidden = video;
+  for (const b of document.querySelectorAll('#emoji button, #say button, [data-effect=confetti], [data-effect=fireworks], [data-effect=hearts], [data-effect=balloons], #greet button')) b.disabled = !video;
+  const own = JSON.stringify(s.sounds), top = JSON.stringify(s.board);
+  if (own !== ownKey) { ownKey = own; $('own').replaceChildren(...s.sounds.map((x) => { const b = el('button', { textContent: x.label }); b.dataset.effect = x.name; return b; })); }
+  if (top !== boardKey) {
+    boardKey = top;
+    $('boardBox').hidden = !s.board.length;
+    $('board').replaceChildren(...s.board.map((x, i) => el('li', {}, el('b', { textContent: i + 1 }), el('div', {}, el('b', { textContent: x.by || 'Chưa có tên' }), el('span', { textContent: x.title })), el('strong', { textContent: x.score }))));
+  }
+  if (!touching) $('volume').value = s.volume;
+}
+
+function connect() {
+  const events = new EventSource('/api/events?k=' + encodeURIComponent(code));
+  events.onmessage = (e) => { problem(''); show(JSON.parse(e.data)); };
+  events.onerror = async () => {
+    // Máy chủ từ chối thì trình duyệt không tự nối lại, nên hỏi rõ lý do.
+    if (events.readyState !== EventSource.CLOSED) return problem('Mất kết nối với máy tính. Đang thử nối lại...');
+    problem('Mã đã đổi hoặc không đúng. Hãy quét lại mã QR trên màn hình.');
+  };
+}
+if (code) connect(); else problem('Hãy quét mã QR trên màn hình để vào đúng buổi hát.');

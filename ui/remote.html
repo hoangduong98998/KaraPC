@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f0f">
+<title>Chọn bài karaoke</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="chu.css">
+<link rel="stylesheet" href="remote.css">
+</head>
+<body>
+<p id="problem" role="alert" hidden></p>
+
+<main id="view-find">
+  <div id="top">
+    <form id="find" role="search">
+      <div class="box">
+        <input id="query" type="search" placeholder="Tên bài, ca sĩ hoặc link YouTube" aria-label="Tìm bài hát" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button data-icon="search" aria-label="Tìm"></button>
+      </div>
+    </form>
+    <div class="chips" id="kinds" role="group" aria-label="Tìm loại nào">
+      <button data-kind="karaoke" aria-pressed="true">Karaoke</button><button data-kind="lyrics" aria-pressed="false">Có lời</button><button data-kind="all" aria-pressed="false">Tất cả</button>
+      <i></i>
+      <button data-list="advice" aria-pressed="false" data-icon="lightbulb">Gợi ý</button><button data-list="lists" aria-pressed="false" data-icon="list-music">Danh sách</button><button data-list="saved" aria-pressed="false" data-icon="download">Đã tải</button><button data-list="sung" aria-pressed="false" data-icon="history">Đã hát</button><button data-list="favorite" aria-pressed="false" data-icon="star">Yêu thích</button><button data-list="folder" aria-pressed="false" data-icon="folder" hidden>Thư mục</button>
+    </div>
+  </div>
+  <ul id="suggest" hidden></ul>
+  <div id="under">
+    <label class="name" id="nameBox">Tên của bạn, hiện cạnh bài bạn chọn<input id="name" type="text" maxlength="24" placeholder="Ví dụ: Hoa" autocomplete="nickname"></label>
+    <p id="hello" hidden></p>
+    <p id="note" role="status"></p>
+  </div>
+  <ul id="results"></ul>
+</main>
+
+<main id="view-queue" class="pad" hidden>
+  <h1>Đã chọn</h1>
+  <p id="empty">Chưa có bài nào. Sang mục Tìm bài và bấm dấu cộng để thêm.</p>
+  <ol id="queue"></ol>
+  <div id="boardBox" hidden><h1>Điểm cao buổi này</h1><ol id="board"></ol></div>
+</main>
+
+<main id="view-control" class="pad" hidden>
+  <h1>Điều khiển</h1>
+  <form id="lock" hidden><p>Chủ phòng đang giữ quyền điều khiển. Bạn vẫn chọn bài và cổ vũ được.</p><label class="name">Bạn là chủ phòng? Nhập mã PIN<input id="pin" type="text" inputmode="numeric" maxlength="8" autocomplete="off"></label><button class="primary" data-icon="lock">Mở điều khiển</button><p id="lockNote" class="hint" role="status"></p></form>
+  <div id="host">
+  <div class="three pads">
+    <button id="restart" data-icon="rotate-ccw">Hát lại</button><button id="toggle" class="primary" data-icon="play"><span>Phát</span></button><button id="skip" data-icon="skip-forward">Qua bài</button>
+  </div>
+  <h2>Tông</h2>
+  <div class="step"><button id="keyDown" data-icon="minus" aria-label="Giảm nửa cung"></button><b id="key">0</b><button id="keyUp" data-icon="plus" aria-label="Tăng nửa cung"></button></div>
+  <div class="two tone"><button data-who="nam">Tông nam</button><button data-who="nu">Tông nữ</button></div>
+  <h2>Tốc độ</h2>
+  <div class="step"><button id="slower" data-icon="minus" aria-label="Chậm hơn"></button><b id="rate">100%</b><button id="faster" data-icon="plus" aria-label="Nhanh hơn"></button></div>
+  <h2>Âm lượng nhạc</h2>
+  <input id="volume" type="range" min="0" max="100" aria-label="Âm lượng nhạc">
+  </div>
+</main>
+
+<main id="view-cheer" class="pad" hidden>
+  <p id="cheerNote" class="hint" hidden>Bài này đang phát bằng YouTube nên chỉ gửi được tiếng, chưa gửi được hình.</p>
+  <div id="voteBox" hidden><h1>Bình chọn cuộc thi</h1><div class="two" id="vote"><button></button><button></button></div><p class="hint">Mỗi điện thoại một phiếu, đổi được cho tới khi hát xong. Bên nhiều phiếu hơn được cộng 3 điểm.</p></div>
+  <h1>Gửi lên màn hình</h1>
+  <div class="emoji" id="emoji"></div>
+  <form id="say"><input id="words" type="text" maxlength="80" placeholder="Lời nhắn, ví dụ: Hát hay quá!" aria-label="Lời nhắn" enterkeyhint="send" autocomplete="off"><button class="primary">Gửi</button></form>
+  <p id="sayNote" class="hint" role="status"></p>
+  <h2>Hình</h2>
+  <div class="three"><button data-effect="confetti">Tung hoa</button><button data-effect="fireworks">Pháo hoa</button><button data-effect="hearts">Tim bay</button><button data-effect="balloons">Bóng bay</button></div>
+  <form id="greet" class="host" hidden><input id="greetText" type="text" maxlength="60" placeholder="Lời chúc to giữa màn hình" aria-label="Lời chúc to giữa màn hình" enterkeyhint="send" autocomplete="off"><button>Hiện</button></form>
+  <h2>Tiếng</h2>
+  <div class="three">
+    <button data-effect="applause">Vỗ tay</button><button data-effect="cheer">Hò reo</button><button data-effect="whistle">Huýt sáo</button>
+    <button data-effect="drum">Trống</button><button data-effect="horn">Kèn</button><button data-effect="trombone">Chê vui</button>
+  </div>
+  <div class="three" id="own"></div>
+</main>
+
+<footer>
+  <div id="mini" hidden><div><b id="now"></b><span id="nowBy"></span></div><button id="miniToggle" class="host" data-icon="play" aria-label="Phát"></button><button id="miniSkip" class="host" data-icon="skip-forward" aria-label="Qua bài"></button></div>
+  <nav>
+    <button id="tab-find" aria-current="page" data-icon="search">Tìm bài</button>
+    <button id="tab-queue" data-icon="list-music">Đã chọn<em id="count"></em></button>
+    <button id="tab-control" data-icon="settings">Điều khiển</button>
+    <button id="tab-cheer" data-icon="party-popper"><span>Cổ vũ</span></button>
+  </nav>
+</footer>
+<script type="module" src="remote.js"></script>
+</body>
+</html>
