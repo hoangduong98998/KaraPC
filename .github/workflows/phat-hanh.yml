@@ -1,9 +1,9 @@
 # Khi nhánh main có số bản mới trong package.json: chạy thử, đóng gói trên Windows rồi đăng bộ cài lên trang phát hành.
-# Số bản đã đăng rồi thì chỉ chạy thử.
+# Số bản đã đăng rồi thì chỉ chạy thử. Nhánh ban-* đóng gói và mở thử nhưng không đăng.
 name: Phát hành
 on:
   push:
-    branches: [main]
+    branches: [main, 'ban-*']
   workflow_dispatch:
 permissions:
   contents: write
@@ -36,8 +36,18 @@ jobs:
       - name: Đóng gói
         if: steps.ban.outputs.moi
         run: node cong-cu/dong-goi.js "$RUNNER_TEMP/dong-goi"
-      - name: Đăng bộ cài
+      - name: Mở thử phần mềm vừa đóng gói
         if: steps.ban.outputs.moi
+        timeout-minutes: 8
+        env:
+          KARA_APPDATA: ${{ runner.temp }}\thu
+        run: |
+          mkdir -p "$RUNNER_TEMP/thu"
+          ma=0; "$RUNNER_TEMP/dong-goi/app/dong-goi/win-unpacked/KaraPC.exe" --selftest --selftest-5 || ma=$?
+          cat "$RUNNER_TEMP/thu/KaraPC/ket-qua/ket-qua-thu.json" || true
+          exit $ma
+      - name: Đăng bộ cài
+        if: steps.ban.outputs.moi && github.ref == 'refs/heads/main'
         env:
           SO: ${{ steps.ban.outputs.so }}
         run: gh release create "v$SO" "$RUNNER_TEMP/dong-goi/app/dong-goi/KaraPC-Setup-$SO.exe" --target "$GITHUB_SHA" --title "KaraPC $SO" --notes-file "$RUNNER_TEMP/gioi-thieu.md"

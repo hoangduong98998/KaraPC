@@ -40,3 +40,8 @@ test('tự cập nhật: chỉ nhận bộ cài đúng tên, đúng kho và có 
   for (const bad of [{ name: 'KaraPC-Setup-8.0.0.exe' }, { digest: null }, { digest: 'md5:1' }, { size: 0 }, { browser_download_url: 'https://github.com/khac/KaraPC/releases/download/v9.0.0/KaraPC-Setup-9.0.0.exe' }]) assert.equal(await ask([{ ...good, ...bad }]), null);
   assert.equal(await ask(undefined), null);
 });
+test('mọi file mã nguồn đọc được, vì GitHub đăng thẳng bản mới cho người dùng khi các mục này đạt', () => {
+  const root = path.join(__dirname, '..'), { execFileSync } = require('child_process'), list = (d) => fs.readdirSync(path.join(root, d)).filter((n) => /\.m?js$/.test(n)).map((n) => path.join(root, d, n));
+  const ui = (f) => path.dirname(f) === path.join(root, 'ui') || f.endsWith('.mjs');
+  for (const f of [...list('.'), ...list('lib'), ...list('ui')]) execFileSync(process.execPath, ['--check', `--input-type=${ui(f) ? 'module' : 'commonjs'}`, '-'], { input: fs.readFileSync(f), stdio: ['pipe', 'ignore', 'pipe'] });
+});

@@ -58,7 +58,7 @@ let win, stageWin, control, stage, server, origin, tools, downloader, search, su
 let turn = 0; // tăng mỗi lần đổi bài, để kết quả của bài cũ đến muộn không chen vào
 let nextTimer = null;
 let leaving = false; // Windows đang tắt máy hoặc đăng xuất: không cài lúc này, kẻo bị ngắt giữa chừng
-let reopen = false; // bấm "Cập nhật ngay": cài xong thì mở lại phần mềm
+let comeBack = false; // bấm "Cập nhật ngay": cài xong thì mở lại phần mềm
 let startNow = null; // bài kế tiếp đang chờ sau thẻ điểm hoặc thẻ "Bài tiếp theo"
 let scoreUntil = 0; // điểm đang hiện một mình trên màn hình tới lúc này
 let live = null; // điểm đang tính của bài hiện tại, bảng điều khiển gửi sang mỗi nửa giây
@@ -1009,7 +1009,7 @@ function registerIpc() {
   handle('update-now', () => {
     if (status.state === 'playing') throw new Error('Đang hát. Hãy bấm lại khi hát xong bài này.');
     if (!updater.pending()) throw new Error('Bản mới chưa tải xong.');
-    reopen = true; setTimeout(() => win.close(), 50);
+    comeBack = true; setTimeout(() => win.close(), 50);
   });
   handle('copy-details', () => { clipboard.writeText([`KaraPC ${about.version}`, `Windows ${process.getSystemVersion()}`, `Electron ${process.versions.electron}`, `CPU ${os.cpus()[0]?.model.trim()}, ${os.cpus().length} luồng, RAM ${Math.round(os.totalmem() / 2 ** 30)} GB`, `Tách giọng bằng ${settings.splitWith || 'chưa dùng'}`].join('\n')); });
   handle('act', (cmd) => act(cmd));
@@ -1188,7 +1188,7 @@ app.whenReady().then(async () => {
   const fit = () => { const [width, height] = win.getContentSize(); control.setBounds({ x: 0, y: 0, width, height }); };
   win.on('resize', fit);
   for (const name of ['query-session-end', 'session-end']) win.on(name, () => { leaving = true; });
-  win.on('closed', () => { splitter.stopAll(); converter.stopAll(); if (!leaving && (settings.autoUpdate || reopen)) updater.install({ reopen }); app.exit(process.exitCode || 0); });
+  win.on('closed', () => { splitter.stopAll(); converter.stopAll(); if (!leaving && (settings.autoUpdate || comeBack)) updater.install({ reopen: comeBack }); app.exit(process.exitCode || 0); });
   fit();
   placeStage();
 
