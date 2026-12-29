@@ -43,15 +43,14 @@ module.exports = async function run(k) {
   await press('#voice [data-voice="0.3"]'); await wait(200); split.soft = await onStage('__test.singer().level'); // chưa tách xong mà đổi mức thì màn hình chiếu vẫn phải biết
   await press('#voice [data-voice="0"]');
   await wait(1500); await shot('dang-tach');
-  split.note = await inPanel('document.getElementById("voiceNote").textContent');
+  split.note = await inPanel('document.getElementById("downloadText").textContent'); split.waits = status().state === 'paused' && /tách/.test(split.note); // bài dừng lại đợi tách xong
   const watch = setInterval(() => { const p = splitter.progress(key); if (p !== null) split.percent = p; if (state.setup) split.setup = state.setup; }, 300);
   split.recordFrom = await until(() => inPanel('__test.recorder.source()'), 5000) && await inPanel('__test.recorder.source()'); // có local_echo=false là loa bị tắt trong lúc thu
   const loads = await onStage('performance.now()'), askedAt = Date.now(); let last = 0, back = 0; const ahead = setInterval(() => { const now = status().time; if (now < last - 0.3) back++; last = now; }, 100);
-  split.seconds = await until(() => loaded()?.beat || !state.now?.noVoice, 900000); // tách xong đoạn đang hát
+  split.seconds = await until(() => loaded()?.beat || !state.now?.noVoice, 900000); // tách xong cả bài
   let steady = 0; split.swapped = await until(async () => (steady = await onStage('__test.beat().on') ? steady + 1 : 0) > 15, 60000); split.early = await onStage('__test.beat()'); // tiếng đã đổi, hình chạy tiếp
   split.reloaded = await onStage('performance.now()') < loads || back > 0; clearInterval(ahead);
-  act({ name: 'seek', time: 5 }); // về đầu bài để bài không hết trước khi tách xong
-  await until(() => splitter.cached(key) && loaded()?.notes?.length || !state.now?.noVoice, 900000); split.all = +((Date.now() - askedAt) / 1000).toFixed(1); // tách xong cả bài
+  split.all = +((Date.now() - askedAt) / 1000).toFixed(1); act({ name: 'seek', time: 5 });
   clearInterval(watch);
   split.message = state.message; split.engine = settings.splitWith;
   split.notes = loaded()?.notes?.length || 0;
@@ -68,7 +67,7 @@ module.exports = async function run(k) {
   const first = loaded()?.notes?.find((n) => n[0] > 10)?.[0] || 10;
   act({ name: 'seek', time: first + 2 }); await until(() => playing(first + 2.5), 8000);
   await wait(real ? 12000 : 3000); await shot('thanh-not');
-  split.ok = !!(split.opened && split.soft === 0.3 && split.off.level === 0 && split.recordFrom && !/local_echo=false/.test(split.recordFrom) && split.button && split.swapped && split.early.on && split.early.video === 0 && split.early.volume > 0.5 && !split.reloaded && split.notes > 20 && split.lane.shown && !split.off.playing && split.off.beat.on && Math.abs(split.off.beat.off) < 0.08 && split.quiet.playing && Math.abs(split.quiet.off) < 0.1 && split.shifted.playing);
+  split.ok = !!(split.opened && split.waits && split.soft === 0.3 && split.off.level === 0 && split.recordFrom && !/local_echo=false/.test(split.recordFrom) && split.button && split.swapped && split.early.on && split.early.video === 0 && split.early.volume > 0.5 && !split.reloaded && split.notes > 20 && split.lane.shown && !split.off.playing && split.off.beat.on && Math.abs(split.off.beat.off) < 0.08 && split.quiet.playing && Math.abs(split.quiet.off) < 0.1 && split.shifted.playing);
 
   // 2. Chấm từng nốt, hết bài thì có điểm và bản thu
   const long = status().duration;

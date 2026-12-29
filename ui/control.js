@@ -2,6 +2,7 @@ import { tr, views, decimal, lang } from './lang.js';
 import { detectPitch, hzToMidi, noteName, rmsDb, summarize } from '/lib/pitch.mjs';
 import { LEVELS, PARTS, comment, createScorer, toScore } from '/lib/score.mjs';
 import { drawQr } from './qr.js';
+import { createTape } from '/lib/tape.mjs';
 import { createRecorder, createRecordings } from './record.js';
 import { dress, icon, setIcon } from './icons.js';
 const $ = (id) => document.getElementById(id);
@@ -37,7 +38,7 @@ $('seek').oninput = (e) => { seeking = true; e.target.style.setProperty('--p', `
 $('seek').onchange = (e) => { seeking = false; if (status.duration) act('seek', { time: (e.target.value / 1000) * status.duration }); };
 $('keyDown').onclick = () => act('key', { value: state.key - 1 });
 $('keyUp').onclick = () => act('key', { value: state.key + 1 });
-$('direct').onclick = () => kara.playDirect();
+$('direct').onclick = () => { const kind = state?.download?.kind; if (kind === 'split') act('voice', { level: 1 }); else if (kind === 'score') act('skip'); else kara.playDirect(); };
 $('single').onclick = () => kara.setMode('single');
 $('extend').onclick = () => kara.setMode('extend');
 $('target').onchange = (e) => kara.setDisplay(+e.target.value);
@@ -551,12 +552,46 @@ function showScores(s) {
 // Mỗi lượt hát (round) có một bộ chấm riêng. Thi hát chung một bài thì có hai bộ, mỗi bên một bộ.
 let scorer = null, sides = null, round = 0, harmony = null, melody = null, lastFrame = 0;
 kara.onHarmony((h) => { harmony = h; });
-kara.onMelody((m) => { melody = m.notes.length ? m : null; });
+kara.onMelody((m) => { if (m.round === round || !m.whole) melody = m.notes.length ? m : null; if (m.whole) recount(m); });
 function newScorer(s) {
   if (s.round === round) return;
   round = s.round;
   scorer = s.now ? createScorer() : null;
   sides = s.now && s.duel?.kind === 'chung' ? [createScorer({ share: 0.5 }), createScorer({ share: 0.5 })] : null;
+}
+// ---------- Bản thu tạm để chấm bù ----------
+// Bài karaoke mà bản đối chứng chưa về: thu giọng từ giây đầu, dù có bật Thu âm hay không. Bản thu nằm trong bộ nhớ, chấm xong là bỏ.
+const tapes = new Map(); // lượt hát → { tape, done }
+let tapeNode = null;
+const taping = () => { const r = tapes.get(round); return r && !r.done ? r : null; };
+function showTapes(s) {
+  for (const n of tapes.keys()) if (!s.tapes.includes(n)) tapes.delete(n);
+  if (s.now && s.tapes.includes(s.round) && !tapes.has(s.round)) tapes.set(s.round, { tape: createTape(), done: false });
+  followTape();
+}
+function followTape() { tapeNode?.port.postMessage({ hold: !(taping() && status.state === 'playing') }); }
+function markTape(s) { taping()?.tape.mark({ at: s.at, time: s.time - (state.options.lag || 0) / 1000, rate: (state.rate || 100) / 100, key: state.key, playing: s.state === 'playing' }); }
+async function plugTape() {
+  if (!tapeNode) {
+    await ctx.audioWorklet.addModule('/ui/tape-worklet.js');
+    tapeNode ??= new AudioWorkletNode(ctx, 'tape', { numberOfInputs: 1, numberOfOutputs: 1, channelCountMode: 'max' });
+    tapeNode.port.onmessage = ({ data }) => taping()?.tape.add(data.pcm, data.rate, Date.now() - (ctx.currentTime - data.at) * 1000);
+    tapeNode.connect(ctx.destination); // đầu ra luôn im lặng, nối vào để bộ thu được chạy
+  }
+  source.connect(tapeNode);
+  followTape();
+}
+// Bản đối chứng đã đủ cả bài: đo lại từ đầu theo bản thu tạm rồi báo điểm. Lượt đã hát xong thì chỉ báo điểm mới.
+async function recount(m) {
+  const r = tapes.get(m.round), one = createScorer(), both = m.round === round && sides ? [createScorer({ share: 0.5 }), createScorer({ share: 0.5 })] : null, began = performance.now(); let count = 0;
+  if (r) {
+    count = await r.tape.read((f) => { one.push(f); if (both && state.duel?.plan) { const who = sideAt(f.t - 0.15); both.forEach((x, i) => { if (who === i || who === 2) x.push(f); }); } }).catch(() => 0);
+    r.done = true; followTape();
+    kara.saveResult('tape', { seconds: +r.tape.seconds().toFixed(1), frames: count, ms: Math.round(performance.now() - began) });
+  }
+  if (m.round === round) { if (count) { scorer = one; if (both) sides = both; } return tell(true); } // không thu được gì thì giữ nguyên phần đã chấm trực tiếp
+  const x = one.summary(null, r?.tape.end() || 0, m.notes, m.level, m.loose), score = toScore(x.raw, m.level);
+  kara.sendScore({ round: m.round, whole: true, score, enough: x.enough, leak: x.leak, right: x.right, total: x.total });
 }
 // Mỗi bên phải hát bao nhiêu phần của bài, tính theo các lượt đã chia.
 function shareSides() {
@@ -565,14 +600,15 @@ function shareSides() {
   sides.forEach((x, i) => x.setShare((long[i] + long[2]) / end));
 }
 const sideAt = (t) => { let who = 0; for (const [from, side] of state?.duel?.plan || []) if (t >= from) who = side; return who; };
-setInterval(() => {
+// whole: vừa chấm lại xong từ bản thu tạm, phải báo ngay dù bài đã hết.
+function tell(whole = false) {
   shareSides();
   const guide = melody?.round === round ? melody : null, asked = [harmony?.round === round ? harmony.harmony : null, status.time, guide?.notes || null, state?.options?.level, !!guide?.loose];
   const on = scorer && state?.now && state.options.scoring && status.state !== 'idle', r = on && scorer.summary(...asked);
   const both = r && sides && state.duel ? sides.map((x) => { const y = x.summary(...asked); return { enough: y.enough, score: toScore(y.raw, state.options.level) }; }) : null;
   const open = !!state?.options?.liveScore; // chưa bật hiện điểm trực tiếp thì chỉ báo là đang chấm
   const score = r && r.enough && !r.leak ? toScore(r.raw, state.options.level) : null;
-  if (r && status.state === 'playing') kara.sendScore({ round, score: score ?? 0, parts: r.parts, comment: comment(r.parts, score, tr), enough: r.enough, leak: r.leak, sung: r.sung, right: r.right, total: r.total, sides: both });
+  if (r && (whole || status.state === 'playing')) kara.sendScore({ round, whole, score: score ?? 0, parts: r.parts, comment: comment(r.parts, score, tr), enough: r.enough, leak: r.leak, sung: r.sung, right: r.right, total: r.total, sides: both });
   if (state?.duel) showDuel(state);
   if (both) [...$('duelNow').querySelectorAll('.versus strong')].forEach((box, i) => { box.textContent = both[i].enough && open ? both[i].score : '–'; });
   $('nowScore').hidden = score === null || !open;
@@ -581,7 +617,8 @@ setInterval(() => {
     : r.leak ? tr('Micro đang nghe thấy cả nhạc nên điểm chưa đúng. Hãy để micro xa loa hơn, hoặc đặt cho mixer, soundcard chỉ gửi tiếng micro vào máy tính.')
       : score === null ? tr('Đang nghe. Hát khoảng 10 giây là có điểm.') : !open ? tr('Đang chấm. Hết bài là hiện điểm.') : tr`Đang ${score} điểm.${r.parts.note !== null ? tr` Đúng ${r.right}/${r.total} nốt.` : r.parts.tune === null ? tr(' Chưa so được với nhạc nên chỉ chấm kỹ thuật hát.') : ''}`;
   $('liveParts').replaceChildren(...(score === null || !open ? [] : Object.entries(PARTS).filter(([k]) => r.parts[k] !== null).map(([k, name]) => el('div', {}, el('span', { textContent: tr(name) }), el('meter', { min: 0, max: 1, value: r.parts[k] })))));
-}, 500);
+}
+setInterval(tell, 500, false);
 
 // Khi chiếu ra màn hình ngoài, khung hình ở đây phát lại đúng những gì đang chiếu.
 let mirrorTurn = 0, mirroring = false;
@@ -676,7 +713,7 @@ function followRecorder() { if (state) recorder.follow(state.options.record && s
 function showRecordings(s) {
   $('recordOn').checked = s.options.record;
   $('recordEmpty').hidden = s.recordings.length > 0;
-  if (!s.options.record) $('recordNote').textContent = tr('Khi bật, màn hình chiếu có chữ "Đang thu" để mọi người biết.');
+  if (!s.options.record) $('recordNote').textContent = tr('Khi bật, màn hình chiếu có chữ "Đang thu" để mọi người biết. Khi tắt, giọng hát chỉ được ghi tạm để chấm điểm, chấm xong là xóa.');
   else if (recorder.active()) $('recordNote').textContent = tr('Đang thu bài này. Hát xong, bản thu hiện ở dưới.');
   else if (!s.now) $('recordNote').textContent = tr('Sẽ thu từ bài tiếp theo.');
   recordings.show(s.recordings, s.options.mix);
@@ -693,7 +730,8 @@ function showState(s) {
   $('nowStar').hidden = !s.now?.key;
   star($('nowStar'), s.now?.favorite);
   $('download').hidden = !s.download;
-  $('direct').hidden = !!s.now?.url; // bài từ trang khác không phát được bằng YouTube
+  $('direct').hidden = !s.download?.kind && !!s.now?.url; // bài từ trang khác không phát được bằng YouTube
+  $('direct').textContent = { split: tr('Hát luôn, không tách'), score: tr('Xem điểm luôn') }[s.download?.kind] || tr('Phát ngay bằng YouTube');
   if (s.download) {
     $('downloadText').textContent = s.download.label + (s.download.percent === null ? '' : ` ${s.download.percent}%`);
     if (s.download.percent === null) $('downloadBar').removeAttribute('value'); else $('downloadBar').value = s.download.percent;
@@ -716,8 +754,9 @@ function showState(s) {
   $('voiceBox').title = noSinger ? tr('Chỉ dùng được khi đang phát bài có ca sĩ hát') : '';
   for (const b of $('voice').children) { b.disabled = noSinger; b.setAttribute('aria-pressed', !noSinger && +b.dataset.voice === level); }
   $('guideNote').textContent = s.now?.guide ? `${s.now.guide}.` : '';
-  $('voiceNote').textContent = !waiting ? '' : s.setup || (s.now.split ? tr`Đang tách giọng ca sĩ ${s.now.split}%` : tr('Đang chuẩn bị tách giọng ca sĩ'));
+  $('voiceNote').textContent = !waiting || s.download ? '' : s.setup || (s.now.split ? tr`Đang tách giọng ca sĩ ${s.now.split}%` : tr('Đang chuẩn bị tách giọng ca sĩ'));
   newScorer(s);
+  showTapes(s);
   showScores(s);
   showQueue(s.queue);
   showLists();
@@ -742,8 +781,9 @@ function showState(s) {
 kara.onState(showState);
 kara.onStatus((s) => {
   status = { ...status, ...s };
-  statusAt = performance.now();
-  followRecorder();
+  statusAt = performance.now() - (s.at ? Math.max(0, Math.min(3000, Date.now() - s.at)) : 0); // máy bận thì tin tới muộn
+  followRecorder(); followTape();
+  if (s.at) markTape(s);
   if (status.state === 'playing') recordings.stop();
   const running = ['playing', 'buffering'].includes(status.state);
   $('toggle').lastElementChild.textContent = running ? tr('Dừng') : tr('Phát'); setIcon($('toggle'), running ? 'pause' : 'play');
@@ -793,6 +833,7 @@ async function startMic(deviceId) {
   analyser = ctx.createAnalyser();
   analyser.fftSize = 2048;
   source.connect(analyser);
+  plugTape().catch(() => {}); // không thu tạm được thì vẫn chấm trực tiếp
   buf = new Float32Array(analyser.fftSize);
   recorder.plugMic(stream);
 }
@@ -897,6 +938,6 @@ async function measure({ quietSeconds = 5, singSeconds = 8 } = {}) {
   $('measure').disabled = false;
 }
 $('measure').onclick = () => measure();
-window.__test = { recorder, sideAt, sides: () => sides, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
+window.__test = { tapes, recorder, sideAt, sides: () => sides, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
 
 setupAudio();

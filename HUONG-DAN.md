@@ -68,8 +68,9 @@ KaraPC tự xem trang phát hành trên GitHub khi mở phần mềm và sau m�
 
 ## Tắt giọng ca sĩ
 
-- Khi bài có ca sĩ đang phát, bấm **Tắt** ở mục **Giọng ca sĩ**. Tách xong đoạn đang hát là giọng ca sĩ mất ngay, hình không bị ngắt, phần còn lại được tách tiếp ở phía sau. **Nhỏ** để giọng ca sĩ hát kèm khe khẽ.
-- Bài trong danh sách cũng có ô **Tắt giọng ca sĩ**, máy tách xong trước khi tới lượt. Muốn làm vậy với mọi bài thì đánh dấu ở thẻ **Cài đặt**.
+- Bài trong danh sách **Đã chọn** có ô **Tắt giọng ca sĩ**. Đánh dấu là máy tách sẵn trong lúc bài khác đang hát. Muốn làm vậy với mọi bài thì đánh dấu ở thẻ **Cài đặt**.
+- Tới lượt mà chưa tách xong thì bài chưa phát ngay. Màn hình chiếu hiện "Đang tách lời, vui lòng chờ" kèm phần trăm và thời gian còn lại, tách xong là bài tự phát. Không muốn đợi thì bấm **Hát luôn, không tách**.
+- Bài có ca sĩ đang phát thì bấm **Tắt** ở mục **Giọng ca sĩ**. Bài dừng lại đợi tách xong rồi hát tiếp, mới vào bài chưa tới 30 giây thì hát lại từ đầu. **Nhỏ** để giọng ca sĩ hát kèm khe khẽ.
 - Lần đầu dùng, máy tải thêm khoảng 180 MB. Bản đã tách được giữ và xóa cùng với bài đã tải.
 
 ## Chấm điểm
@@ -78,6 +79,8 @@ KaraPC tự xem trang phát hành trên GitHub khi mở phần mềm và sau m�
 - Hát khoảng 10 giây là có điểm. Hết bài, hoặc bấm **Qua bài** khi đã hát quá 70% bài, thì điểm hiện trên màn hình chiếu.
 - **Bài đã tách giọng ca sĩ:** chấm từng nốt so với ca sĩ. Trên màn hình chiếu có thanh nốt: nốt vàng là hát đúng, đường xanh là giọng của bạn. Hát cao hoặc thấp hơn một quãng tám vẫn tính đúng.
 - **Bài karaoke không lời:** phần mềm tự tìm bản có ca sĩ của cùng bài, chỉ tải tiếng, so phần nhạc và so lúc ca sĩ hát với lúc chữ được tô để chắc là khớp, rồi lấy các nốt ca sĩ hát để chấm. Khác tông hay khác tốc độ vẫn khớp được. Tên bản được dùng hiện ở thẻ **Điểm**. Bài vừa vào danh sách **Đã chọn** là được tìm bản đối chứng luôn, không chờ tới lúc hát.
+- **Bản có ca sĩ về muộn:** trong lúc chờ, giọng hát được ghi tạm từ giây đầu tiên, dù có bật **Thu âm** hay không. Có bản đối chứng là phần mềm chấm lại từ đầu bài theo bản ghi đó, nên đoạn đầu vẫn được tính. Bản ghi tạm chỉ nằm trong bộ nhớ và bị xóa ngay khi chấm xong.
+- Hết bài mà vẫn chưa có bản đối chứng thì phần mềm đợi thêm tối đa 25 giây, bấm **Xem điểm luôn** để khỏi đợi. Khi đó điểm được tính theo hợp âm, và bản đối chứng về sau thì điểm trong bảng xếp hạng được sửa lại.
 - Không tìm được bản nào khớp thì phần mềm so nốt bạn hát với hợp âm của nhạc.
 - Tải quá nhiều trong một buổi thì YouTube có thể tạm từ chối. Khi đó phần tìm bản khác nghỉ 45 phút để nhường lượt tải cho bài bạn chọn.
 - Cả hai cách đều cộng thêm giữ nốt, ngân, to nhỏ và hát đủ bài. Phần mềm không nghe được lời hát đúng hay sai.

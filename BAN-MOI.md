@@ -2,6 +2,14 @@
 
 Mỗi mục là phần giới thiệu của một bản trên trang phát hành. Muốn ra bản mới: thêm một mục ở trên cùng, đổi `version` trong `package.json` cho khớp rồi đưa lên nhánh `main`. GitHub tự chạy thử, đóng gói và đăng bộ cài.
 
+## 1.4.0
+
+- **Tách lời xong mới hát:** bài có ca sĩ mà bạn muốn tắt giọng thì phần mềm đợi tách xong cả bài rồi mới phát. Trong lúc đợi, màn hình chiếu hiện "Đang tách lời, vui lòng chờ" kèm phần trăm và thời gian còn lại. Không muốn đợi thì bấm **Hát luôn, không tách**.
+- Đang hát mà bấm **Tắt** giọng ca sĩ thì bài dừng lại đợi tách xong rồi hát tiếp. Mới vào bài thì hát lại từ đầu.
+- **Chấm đủ cả đoạn đầu:** bài karaoke chưa kịp tìm bản có ca sĩ thì giọng hát được ghi tạm từ giây đầu tiên. Có bản đối chứng là phần mềm chấm lại từ đầu bài theo bản ghi đó.
+- Hết bài mà chưa có bản đối chứng thì phần mềm đợi thêm tối đa 25 giây rồi mới hiện điểm. Bản đối chứng về muộn hơn nữa thì điểm trong bảng xếp hạng được sửa lại.
+- Bản ghi tạm chỉ nằm trong bộ nhớ, chấm xong là xóa. Chỉ khi bật **Thu âm các bài hát** thì bản thu mới được giữ lại.
+
 ## 1.3.0
 
 - **Tiếng Anh:** toàn bộ phần mềm, trang trên điện thoại và màn hình chiếu có thêm tiếng Anh. Đổi ở thẻ **Cài đặt**, mục **Ngôn ngữ**. *KaraPC now speaks English: Settings, Language.*

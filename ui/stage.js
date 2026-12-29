@@ -15,13 +15,14 @@ const report = (extra = {}) => {
   let time = 0, duration = 0;
   if (kind === 'youtube' && player && player.getCurrentTime) { time = player.getCurrentTime() || 0; duration = player.getDuration() || 0; }
   if (kind === 'file') { time = video.currentTime; duration = video.duration || 0; }
-  kara.sendStatus({ turn, state, time, duration, ...extra });
+  kara.sendStatus({ turn, state, time, duration, at: Date.now(), ...extra }); // at: bài ở giây đó vào lúc nào, để khớp với bản thu dù tin tới muộn
 };
 const setState = (s, extra) => { state = s; waitForYouTube(s); report(extra); };
 const fail = (code, message) => { state = 'error'; report({ error: code, message }); };
 
 function clear() {
   request++;
+  holding = false; $('cardBar').hidden = true;
   if (player) { player.destroy(); player = null; }
   if (dash) { dash.stop(); dash = null; }
   video.pause(); video.removeAttribute('src'); video.load();
@@ -262,6 +263,24 @@ function card({ label = 'KaraPC', title = tr('Chọn một bài để bắt đ�
   placeQr();
 }
 
+// Bài phải đợi một lát mới hát tiếp được (đang tách lời, đang chấm lại). Bài đang phát thì dừng ở đó, thẻ che lên trên.
+let holding = false;
+function hold({ label, title, text, percent = null }) {
+  const fresh = !holding; holding = true;
+  if (fresh && kind === 'file') video.pause();
+  $('score').hidden = $('final').hidden = $('cardLogo').hidden = true; $('card').hidden = $('cardBar').hidden = false;
+  $('cardLabel').textContent = label; $('cardLabel').dataset.plain = ''; $('cardTitle').textContent = title; $('cardText').textContent = text;
+  if (percent === null) $('cardBar').removeAttribute('value'); else $('cardBar').value = percent;
+  if (fresh) placeQr();
+}
+function release() {
+  if (!holding) return;
+  holding = false; $('cardBar').hidden = true;
+  if (kind !== 'file') return;
+  $('card').hidden = true; placeQr();
+  video.play().catch(() => {});
+}
+
 // ---------- Điểm ----------
 function showLive(score) { $('live').hidden = score === null; if (score !== null) $('live').textContent = tr`Điểm ${score}`; }
 function showScore({ result, next }) {
@@ -380,6 +399,8 @@ function info({ now, next, waiting }) {
 kara.onCommand((cmd) => {
   if (cmd.turn !== undefined) turn = cmd.turn;
   if (cmd.name === 'notice') card(cmd);
+  if (cmd.name === 'hold') hold(cmd);
+  if (cmd.name === 'release') release();
   if (cmd.name === 'idle') card({ idle: true });
   if (cmd.name === 'wall') wall.set(cmd.id);
   if (cmd.name === 'info') info(cmd);
@@ -396,7 +417,7 @@ kara.onCommand((cmd) => {
   if (cmd.name === 'trim') { trimGoal = cmd.value; if (cmd.now) trim = trimGoal; setVolumes(); }
   if (cmd.name === 'greet') greet(cmd.text);
   if (cmd.name === 'voice') { voiceLevel = cmd.level; setVolumes(); followVoice(); }
-  if (cmd.name === 'split' && cmd.turn === turn) setSplit(cmd.item);
+  if (cmd.name === 'split' && cmd.turn === turn) setSplit(cmd.item, cmd.fresh);
   if (cmd.name === 'notes' && kind === 'file') lane.set(cmd.notes);
   if (cmd.name === 'sing') lane.sing(cmd);
   if (cmd.name === 'effect') { effects.play(cmd.effect, { url: cmd.url, visual: canDraw() }); if (cmd.image) showOwn(cmd.image); }
@@ -408,7 +429,7 @@ kara.onCommand((cmd) => {
   if (cmd.name === 'toggle') {
     if (state === 'playing' || state === 'buffering') { yt?.pauseVideo(); file?.pause(); } else { yt?.playVideo(); file?.play().catch(() => {}); }
   }
-  if (cmd.name === 'restart') { yt?.seekTo(0, true); yt?.playVideo(); if (file) { file.currentTime = 0; file.play().catch(() => {}); } }
+  if (cmd.name === 'restart') { release(); yt?.seekTo(0, true); yt?.playVideo(); if (file) { file.currentTime = 0; file.play().catch(() => {}); } }
   if (cmd.name === 'seek') { yt?.seekTo(cmd.time, true); if (file) file.currentTime = cmd.time; }
   if (cmd.name === 'volume') { volume = cmd.value; yt?.setVolume(volume); setVolumes(); }
 });
