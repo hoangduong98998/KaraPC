@@ -35,7 +35,7 @@ test('giới thiệu: đủ thông tin, chỉ mở trang quen, nhận ra bản m
   assert.equal(about.version, require('../package.json').version); assert.ok(about.author && about.account && /^[\w-]+\/[\w-]+$/.test(about.repo)); for (const [name, url] of Object.entries(PAGES)) assert.match(url, /^https:\/\/[^/]+/, name);
   assert.ok(newer('v1.10.0', '1.9.2') && newer('1.2.0', '1.2.0-beta') && !newer('1.1.0', '1.1.0') && !newer('1.0.9', '1.1.0') && !newer('lạ', '1.1.0'));
   const reply = (status, body = {}) => async () => ({ status, ok: status === 200, json: async () => body });
-  assert.deepEqual(await latest({ fetch: reply(200, { tag_name: 'v9.0.0' }), now: '1.1.0' }), { version: '9.0.0', newer: true }); assert.deepEqual(await latest({ fetch: reply(404) }), { version: null, newer: false });
+  assert.deepEqual(await latest({ fetch: reply(200, { tag_name: 'v9.0.0' }), now: '1.1.0' }), { version: '9.0.0', newer: true, file: null }); assert.deepEqual(await latest({ fetch: reply(404) }), { version: null, newer: false, file: null });
   await assert.rejects(latest({ fetch: reply(403) }), /403/); await assert.rejects(latest({ fetch: async () => { throw new Error('x'); } }), /Không kết nối/);
 });
 test('kiểu nền tối và sáng: màu thanh tiêu đề trong phần mềm khớp với bảng màu, đủ hình, và bảng chọn có đủ kiểu', () => {

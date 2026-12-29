@@ -1,0 +1,43 @@
+# Khi nhánh main có số bản mới trong package.json: chạy thử, đóng gói trên Windows rồi đăng bộ cài lên trang phát hành.
+# Số bản đã đăng rồi thì chỉ chạy thử.
+name: Phát hành
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: phat-hanh
+jobs:
+  phat-hanh:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Chạy thử
+        run: node --test "test/*.test.*"
+      - name: Xem số bản
+        id: ban
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "so=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" --json tagName > /dev/null 2>&1; then echo "Bản $v đã đăng rồi."; else echo "moi=1" >> "$GITHUB_OUTPUT"; node cong-cu/gioi-thieu-ban.js > "$RUNNER_TEMP/gioi-thieu.md"; fi
+      - name: Đóng gói
+        if: steps.ban.outputs.moi
+        run: node cong-cu/dong-goi.js "$RUNNER_TEMP/dong-goi"
+      - name: Đăng bộ cài
+        if: steps.ban.outputs.moi
+        env:
+          SO: ${{ steps.ban.outputs.so }}
+        run: gh release create "v$SO" "$RUNNER_TEMP/dong-goi/app/dong-goi/KaraPC-Setup-$SO.exe" --target "$GITHUB_SHA" --title "KaraPC $SO" --notes-file "$RUNNER_TEMP/gioi-thieu.md"

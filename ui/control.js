@@ -514,7 +514,7 @@ function showScores(s) {
   $('autoFx').checked = s.options.autoFx;
   $('lane').checked = s.options.lane;
   $('autoSplit').checked = s.options.autoSplit;
-  $('autoGuide').checked = s.options.autoGuide;
+  $('autoGuide').checked = s.options.autoGuide; $('autoUpdate').checked = s.options.autoUpdate;
   findKind = s.options.findKind || 'karaoke';
   for (const b of $('findKind').children) b.setAttribute('aria-pressed', b.dataset.kind === findKind);
   if (document.activeElement !== $('wall') && $('wall').dataset.is !== s.options.wall) { $('wall').dataset.is = s.options.wall; $('wall').value = s.options.wall ? `https://www.youtube.com/watch?v=${s.options.wall}` : ''; }
@@ -650,9 +650,19 @@ $('copyDetails').onclick = async () => { const r = await kara.copyDetails(); $('
 $('latest').onclick = async () => {
   $('latest').disabled = true; $('aboutNote').textContent = 'Đang hỏi GitHub...';
   const r = await kara.latest();
-  $('latest').disabled = false; $('getNew').hidden = !r.newer;
-  $('aboutNote').textContent = r.error || (r.newer ? `Đã có bản ${r.version}. Tải về rồi cài đè lên bản này, bài và điểm vẫn còn.` : r.version ? 'Bạn đang dùng bản mới nhất.' : 'Chưa có bản nào được đăng trên GitHub.');
+  $('latest').disabled = false;
+  if (r.error || !r.newer) $('aboutNote').textContent = r.error || (r.version ? 'Bạn đang dùng bản mới nhất.' : 'Chưa có bản nào được đăng trên GitHub.');
 };
+$('autoUpdate').onchange = (e) => kara.options({ autoUpdate: e.target.checked });
+$('updateNow').onclick = async () => { const r = await kara.updateNow(); $('aboutNote').textContent = r.error || 'Phần mềm sẽ tắt để cài bản mới, rồi tự mở lại sau khoảng nửa phút.'; };
+// Chỉ viết lại dòng báo khi bước cập nhật đổi, để không xóa mất câu trả lời của các nút khác.
+let updateSeen = '';
+function showUpdate({ step, version, percent }, auto) {
+  $('updateNow').hidden = step !== 'ready'; $('getNew').hidden = step !== 'page';
+  const fresh = ['ready', 'page'].includes(step), tab = $('tab-about'); tab.classList.toggle('fresh', fresh); tab.title = fresh ? `Đã có bản ${version}` : '';
+  const text = { load: `Đang tải bản ${version}: ${percent}%`, ready: `Đã tải xong bản ${version}. ${auto ? 'Phần mềm tự cài khi bạn đóng, hoặc bấm' : 'Bấm'} "Cập nhật ngay" để cài rồi mở lại luôn.`, page: `Đã có bản ${version}. Tải về rồi cài đè lên bản này, bài và điểm vẫn còn.` }[step] || '';
+  if (text !== updateSeen) { updateSeen = text; $('aboutNote').textContent = text; }
+}
 
 // ---------- Thu âm ----------
 const recorder = createRecorder({ onError: (e) => { $('recordNote').textContent = `Chưa thu được. ${e.message}`; } });
@@ -717,6 +727,7 @@ function showState(s) {
   showShelf(s);
   showStore(s.store);
   showAbout(s.about);
+  showUpdate(s.update, s.options.autoUpdate);
   showQuick();
   const many = s.displays.length > 1;
   $('targetBox').hidden = !many;

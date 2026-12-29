@@ -27,6 +27,8 @@ Phần mềm hát karaoke cho Windows. Tìm bài trên YouTube, chiếu ra TV, c
 3. Lần đầu mở, KaraPC tải thêm yt-dlp và FFmpeg. Khi dùng tính năng tắt giọng ca sĩ lần đầu, phần mềm tải thêm khoảng 180 MB.
 4. Nếu Windows hỏi quyền mạng, chọn **Allow access** để điện thoại vào được.
 
+Từ bản 1.2.0, KaraPC tự tải và cài bản mới, bạn không phải tải lại bằng tay.
+
 Cần Windows 10 hoặc 11 bản 64-bit, có mạng để tìm và tải bài. Tách giọng ca sĩ chạy được bằng CPU, có card đồ họa thì nhanh hơn.
 
 Cách dùng từng phần có trong [HUONG-DAN.md](HUONG-DAN.md).
@@ -47,7 +49,7 @@ npm test
 
 Không có Node.js thì mở `Chay-thu.bat`, file này tự tải Electron rồi chạy.
 
-Đóng gói bộ cài: `node cong-cu/dong-goi.js <thư mục trống>`.
+Đóng gói bộ cài: `node cong-cu/dong-goi.js <thư mục trống>`. Khi nhánh `main` có số bản mới, GitHub tự chạy thử, đóng gói và đăng bộ cài, cách làm có trong [BAN-MOI.md](BAN-MOI.md).
 
 | Thư mục | Nội dung |
 | --- | --- |
@@ -59,7 +61,7 @@ Không có Node.js thì mở `Chay-thu.bat`, file này tự tải Electron rồi
 
 ## Quyền riêng tư
 
-Bài đã tải, điểm, bản thu và cài đặt chỉ nằm trên máy của bạn. KaraPC không thu thập dữ liệu. Phần mềm chỉ vào mạng để tìm và tải bài, tải công cụ, và xem có bản mới khi bạn bấm.
+Bài đã tải, điểm, bản thu và cài đặt chỉ nằm trên máy của bạn. KaraPC không thu thập dữ liệu. Phần mềm chỉ vào mạng để tìm và tải bài, tải công cụ, xem và tải bản mới của KaraPC từ GitHub. Việc tự cập nhật tắt được ở thẻ **Giới thiệu**.
 
 ## Bản quyền bài hát
 

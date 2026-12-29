@@ -58,6 +58,8 @@ nav button { flex: none; flex-direction: column; gap: 5px; min-height: 76px; pad
 nav .i { width: 24px; height: 24px; }
 @media (max-height: 860px) { nav button { min-height: 62px; gap: 3px; padding: 5px 2px; } }
 @media (max-height: 740px) { nav button { min-height: 56px; } nav .i { width: 22px; height: 22px; } }
+nav .fresh { position: relative; }
+nav .fresh::after { content: ""; position: absolute; top: 9px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
 nav [aria-selected=true] { color: var(--text); font-weight: 600; background: var(--panel); box-shadow: inset 4px 0 var(--red); }
 
 /* Phần giữa */

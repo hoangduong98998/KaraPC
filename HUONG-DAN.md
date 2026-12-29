@@ -51,6 +51,14 @@ Thẻ **Cài đặt**, mục **Giao diện**: chọn **Tối** hoặc **Sáng**.
 - **Tối:** Đen trơn, Đỏ rượu, Xanh đêm, Xanh ngọc, Đèn sân khấu, Lưới loa, Sóng nhạc, Trống đồng.
 - **Sáng:** Trắng ngà, Hồng đào, Trời xanh, Cốm non, Giấy dó, Gạch bông, Khuông nhạc, Hoa mai.
 
+## Cập nhật
+
+KaraPC tự xem trang phát hành trên GitHub khi mở phần mềm và sau mỗi 6 giờ. Có bản mới thì phần mềm tải về lúc không ai hát, rồi tự cài khi bạn đóng phần mềm. Cài mất khoảng nửa phút, nên nếu muốn mở lại ngay thì hãy đợi một chút.
+
+- Khi có bản mới, thẻ **Giới thiệu** hiện một chấm đỏ. Bấm **Cập nhật ngay** ở đó để cài luôn, cài xong phần mềm tự mở lại.
+- Không muốn tự cập nhật thì bỏ dấu ở ô **Tự cập nhật khi có bản mới**. Khi đó bạn bấm **Kiểm tra bản mới** lúc nào cần.
+- Bài đã tải, điểm và cài đặt được giữ nguyên.
+
 ## Tắt giọng ca sĩ
 
 - Khi bài có ca sĩ đang phát, bấm **Tắt** ở mục **Giọng ca sĩ**. Tách xong đoạn đang hát là giọng ca sĩ mất ngay, hình không bị ngắt, phần còn lại được tách tiếp ở phía sau. **Nhỏ** để giọng ca sĩ hát kèm khe khẽ.
@@ -127,4 +135,4 @@ Gỡ phần mềm bằng mục Apps của Windows thì thư mục này vẫn cò
 
 ## Giới thiệu và báo lỗi
 
-Thẻ **Giới thiệu** có số phiên bản, tác giả, giấy phép và các thành phần được dùng. Bấm **Kiểm tra bản mới** để hỏi GitHub. Khi gặp lỗi, bấm **Chép thông tin máy** rồi dán vào phần **Báo lỗi, góp ý**.
+Thẻ **Giới thiệu** có số phiên bản, tác giả, giấy phép và các thành phần được dùng. Khi gặp lỗi, bấm **Chép thông tin máy** rồi dán vào phần **Báo lỗi, góp ý**.
