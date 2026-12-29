@@ -174,7 +174,8 @@ aside { grid-area: side; display: flex; flex-direction: column; min-height: 0; b
 #voiceNote { color: var(--gold); }
 #download { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; padding: 10px 12px; }
 #download progress { grid-row: 2; width: 100%; accent-color: var(--gold); }
-#download button { grid-area: 1 / 2 / 3; font-size: 13px; }
+#downloadText { grid-column: 1 / -1; }
+#download button { grid-area: 2 / 2; font-size: 13px; min-height: 34px; }
 #message { margin: 0; padding: 8px 12px; color: var(--warn); background: var(--warn-bg); }
 #message:empty { display: none; }
 #queueBox { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 0 0 12px; }

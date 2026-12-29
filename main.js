@@ -39,6 +39,7 @@ const WALL = 'VpGp3TE4Lck'; // video nền màn hình chờ
 const HOURS_12 = 12 * 60 * 60 * 1000;
 const NEXT_CARD = 4000; // thời gian hiện thẻ "Bài tiếp theo" để chuyền micro
 const SCORE_CARD = 9000; // thời gian hiện điểm trước khi sang bài kế tiếp
+const CHECK = 25000; // hết bài mà bản đối chứng chưa xong thì đợi thêm chừng này
 const FINAL_CARD = 14000; // thời gian hiện kết quả cuộc thi
 const SCORE_ALONE = 20000; // hết hàng chờ thì điểm được hiện lâu hơn
 const MIN_FREE = 2e9; // ngừng tải sẵn khi ổ đĩa còn dưới 2 GB
@@ -69,6 +70,9 @@ let leaving = false; // Windows đang tắt máy hoặc đăng xuất: không c�
 let comeBack = false; // bấm "Cập nhật ngay": cài xong thì mở lại phần mềm
 let startNow = null; // bài kế tiếp đang chờ sau thẻ điểm hoặc thẻ "Bài tiếp theo"
 let scoreUntil = 0; // điểm đang hiện một mình trên màn hình tới lúc này
+let owed = 0; // lượt mở bài (turn) còn chờ bản đối chứng, giọng hát được thu tạm từ đầu để chấm bù
+const late = new Map(); // các lượt hát đã xong mà bản đối chứng chưa về: số lượt → điểm đã ghi, để chấm lại sau
+let held = null; // bài đang phải đợi: { kind: 'split' | 'score', free: thôi không đợi nữa }
 let live = null; // điểm đang tính của bài hiện tại, bảng điều khiển gửi sang mỗi nửa giây
 let rect = { x: 0, y: 0, width: 640, height: 360 };
 let refererMode = 'loopback'; // đổi sang 'appid' nếu YouTube báo lỗi 153
@@ -116,9 +120,11 @@ const nowView = () => {
   const key = state.now && library.keyOf(state.now);
   return state.now && { ...state.now, ...splitView(state.now), guide: guideText(state.now), key: library.get(key) ? key : null, favorite: library.isFavorite(state.now) };
 };
+// tapes: các lượt hát còn cần bản thu tạm để chấm bù.
+const wholeState = () => ({ ...state, tapes: [...(state.now && owed === turn ? [state.round] : []), ...late.keys()], now: nowView(), queue: queueView(), visual: canDraw(), voiceWish: settings.voiceLevel });
 function pushState(patch = {}) {
   Object.assign(state, patch);
-  if (control && !control.webContents.isDestroyed()) control.webContents.send('state', { ...state, now: nowView(), queue: queueView(), visual: canDraw(), voiceWish: settings.voiceLevel });
+  if (control && !control.webContents.isDestroyed()) control.webContents.send('state', wholeState());
   remote?.push();
 }
 const canDraw = () => loaded?.type !== 'youtube'; // không vẽ đè lên trình phát chính thức của YouTube
@@ -131,7 +137,7 @@ function sendInfo() {
 function phoneSnapshot() {
   return {
     now: state.now && { title: state.now.title, by: state.now.by, full: state.now.full }, guest: !!settings.guest, lists: state.lists, folder: state.folder.count, look: state.look, lang: getLang(), rate: state.rate, playing: ['playing', 'buffering'].includes(status.state),
-    opening: !!state.download, time: Math.floor(status.time), duration: Math.floor(status.duration), key: state.key, volume: state.volume, queue: queueView(),
+    opening: !!state.download, waiting: held?.kind || '', time: Math.floor(status.time), duration: Math.floor(status.duration), key: state.key, volume: state.volume, queue: queueView(),
     duel: state.duel && { names: state.duel.names, votes: state.duel.votes }, board: state.board.slice(0, 5), sounds: state.sounds.map(({ name, label }) => ({ name, label })), visual: canDraw(),
   };
 }
@@ -149,45 +155,61 @@ async function splitSong(song, o = {}) {
   const key = library.keyOf(song);
   return splitter.cached(key) || splitter.get(key, await fileOf(song), o);
 }
-// Hai file đã tách, phát song song với hình. Đang tách dở thì là hai file còn đang ghi.
-const splitSound = (s) => { const at = (x) => server.addMedia(typeof x === 'string' ? x : { source: x, mime: 'audio/wav' }); return { beat: at(s.music), voice: at(s.voice) }; };
-// Nốt để chấm và vẽ thanh nốt. loose: nốt lấy từ bản khác của bài nên cho phép lệch nhịp rộng hơn.
-function setNotes(notes, loose = false) {
+// Hai file đã tách, phát song song với hình.
+const splitSound = (s) => ({ beat: server.addMedia(s.music), voice: server.addMedia(s.voice) });
+// Nốt để chấm và vẽ thanh nốt. loose: nốt lấy từ bản khác của bài nên cho phép lệch nhịp rộng hơn. whole: đã đủ cả bài, chấm lại từ đầu theo bản thu tạm.
+function setNotes(notes, loose = false, whole = false) {
   Object.assign(loaded, { notes, loose, some: null });
-  showNotes(notes, loose);
+  showNotes(notes, loose, whole);
 }
-function showNotes(notes, loose) {
-  control.webContents.send('melody', { round: state.round, notes, loose });
+function showNotes(notes, loose, whole = false) {
+  control.webContents.send('melody', { round: state.round, notes, loose, whole, level: settings.level });
   toStage({ name: 'notes', notes });
 }
-// Bài đang hát: đoạn đầu tiên tách xong là tắt được giọng ca sĩ, hình không bị ngắt.
-let asked = 0;
-async function splitNow() {
-  const song = state.now, mine = turn;
-  if (!song || !loaded || loaded.beat || loaded.type === 'youtube') return;
-  const ask = ++asked; // bấm Tắt, Có rồi lại Tắt thì chỉ lần bấm cuối được báo lỗi
-  if (!splitter.ready()) pushState({ message: tr('Lần đầu dùng cần tải bộ tách giọng, khoảng 180 MB. Bạn cứ hát tiếp trong lúc chờ.') });
-  const put = (s) => {
-    if (turn !== mine || !state.now?.noVoice || !loaded || loaded.beat) return;
-    Object.assign(loaded, splitSound(s)); splitter.use(library.keyOf(song));
-    toStage({ name: 'split', turn, item: { beat: loaded.beat, voice: loaded.voice } });
-    pushState({ voice: settings.voiceLevel });
+// Bài có lời mà muốn tắt giọng ca sĩ thì đợi tách xong cả bài rồi mới hát: phát trước thì còn lẫn giọng ca sĩ, không hát được.
+const needsSplit = (song) => song.noVoice && canSplit(song) && !splitter.cached(library.keyOf(song));
+// Trả về lời báo nếu có gì cần nói với người hát. Tải bài bị lỗi thì ném lỗi cho nơi gọi, tách bị lỗi thì hát với tiếng gốc.
+async function splitFirst(song, mine) {
+  if (!needsSplit(song)) return '';
+  const key = library.keyOf(song), off = () => { song.noVoice = false; if (turn === mine && state.now) state.now.noVoice = false; };
+  let from = null, last = {}; // from: lúc phần trăm bắt đầu nhích lên. last: lần nhích gần nhất và đoán lúc đó còn bao nhiêu giây
+  const tell = () => {
+    if (held !== wish) return;
+    const loading = song.type === 'youtube' ? downloader.progress(song.id) : null, percent = loading ?? (splitter.progress(key) || null), label = loading !== null ? tr('Đang tải bài, vui lòng chờ') : tr('Đang tách lời, vui lòng chờ');
+    if (loading === null && percent > 0) from ??= { at: Date.now(), percent };
+    if (percent !== last.percent) last = { percent, at: Date.now(), left: from && percent - from.percent > 5 ? ((Date.now() - from.at) * (100 - percent)) / (percent - from.percent) / 1000 : 0 };
+    const left = last.left && Math.max(5, Math.ceil((last.left - (Date.now() - last.at) / 1000) / 5) * 5);
+    toStage({ name: 'hold', label, title: song.title, percent, text: state.setup || [percent !== null && `${percent}%`, left > 0 && (left < 90 ? tr`còn khoảng ${left} giây` : tr`còn khoảng ${Math.round(left / 60)} phút`)].filter(Boolean).join(', ') || (settings.splitWith ? tr('Đang mở bộ tách giọng') : tr('Lần đầu dùng nên phải dò card đồ họa, có thể mất gần một phút')) });
+    pushState({ download: { label: state.setup || label, percent: state.setup ? null : percent, kind: 'split' } });
   };
-  // Mở mô hình có khi mất chục giây mà bài vẫn hát tiếp, nên báo chỗ đang hát cho tới khi nghe được đoạn đầu tiên.
-  const where = setInterval(() => { if (turn === mine) splitter.hint(library.keyOf(song), status.time); }, 500);
-  try {
-    const from = Date.now(), s = await splitSong(song, { first: true, from: status.time, onStart: (grow) => { clearInterval(where); log('nghe được bản đã tách', { seconds: +((Date.now() - from) / 1000).toFixed(1) }); put(grow); } });
-    put(s);
-    if (turn !== mine || !loaded?.beat) return;
+  const work = async () => {
+    const file = await fileOf(song); if (turn !== mine || !state.now?.noVoice) return '';
+    try { const s = await (splitter.cached(key) || splitter.get(key, file, { first: true })); return s.notes.length ? '' : tr('Không nghe thấy giọng ca sĩ trong bài này.'); } catch (e) {
+      if (turn !== mine || !state.now?.noVoice) return ''; // qua bài khác, hoặc vừa bấm hát luôn
+      log('tách giọng lỗi', { key, message: e.message }); off();
+      return tr`Chưa tách được giọng ca sĩ. ${e.message}`;
+    }
+  };
+  const began = Date.now(), wish = held = { kind: 'split', free: null }, free = new Promise((ok) => { wish.free = () => { off(); ok(''); }; }), job = work(); job.catch(() => {});
+  splitter.lead(key);
+  if (!loaded) toStage({ name: 'notice', turn, label: tr('Đang tách lời, vui lòng chờ'), title: song.title, text: whose(song) });
+  const timer = setInterval(tell, 500); tell();
+  try { const text = await Promise.race([job, free]); log('đợi tách lời', { key, seconds: +((Date.now() - began) / 1000).toFixed(1), ok: !!splitter.cached(key) }); return text; } finally { clearInterval(timer); if (held === wish) held = null; }
+}
+// Đang hát mà bấm tắt giọng ca sĩ: bài dừng lại đợi tách xong rồi hát tiếp, mới vào bài thì hát lại từ đầu.
+async function splitNow() {
+  const song = state.now, mine = turn, early = status.time < 30;
+  if (!song || !loaded || loaded.beat || loaded.type === 'youtube' || held) return;
+  const wait = needsSplit(song), message = await splitFirst(song, mine).catch((e) => { song.noVoice = false; if (turn === mine) state.now.noVoice = false; return tr`Chưa tách được giọng ca sĩ. ${e.message}`; });
+  if (turn !== mine || !loaded) return;
+  const s = state.now.noVoice && splitter.cached(library.keyOf(song));
+  if (s) {
+    Object.assign(loaded, splitSound(s)); splitter.use(library.keyOf(song));
+    toStage({ name: 'split', turn, fresh: wait, item: { beat: loaded.beat, voice: loaded.voice } });
     setNotes(s.notes);
-    pushState(s.notes.length ? {} : { message: tr('Không nghe thấy giọng ca sĩ trong bài này.') });
-  } catch (e) {
-    log('tách giọng lỗi', { key: library.keyOf(song), message: e.message });
-    if (turn !== mine || ask !== asked || !state.now?.noVoice) return;
-    state.now.noVoice = false; delete loaded.beat; delete loaded.voice;
-    toStage({ name: 'split', turn, item: null });
-    pushState({ voice: null, message: tr`Chưa tách được giọng ca sĩ. ${e.message}` });
-  } finally { clearInterval(where); }
+  }
+  pushState({ voice: s ? settings.voiceLevel : null, download: null, message });
+  if (wait) { if (s && early) ACTIONS.restart(); else toStage({ name: 'release' }); }
 }
 // Các bài trong hàng chờ được tách sẵn, lần lượt, sau khi đã tải xong.
 let splitting = false;
@@ -233,8 +255,13 @@ async function guideNow() {
   const still = () => turn === mine && loaded && !loaded.notes;
   // Nốt quanh chỗ đang hát có trước, cả bài có sau. Chấm điểm tính lại từ đầu nên không mất đoạn đã hát.
   const r = await learn('not', song, true, (some) => { if (still()) { loaded.some = some; showNotes(some, true); } });
-  if (r?.found && still()) { setNotes(r.notes, true); pushState(); }
+  const [round, old] = [...late].find(([, x]) => x.turn === mine) || [];
+  if (r?.found && still()) { setNotes(r.notes, true, owed === mine); pushState(); } // đang nợ thì đợi điểm chấm lại rồi mới coi là xong
+  else if (r?.found && old) control.webContents.send('melody', { round, notes: r.notes, loose: true, whole: true, level: old.level });
+  else { if (old) late.delete(round); settle(mine); }
 }
+// Bản đối chứng của lượt này đã xong, hoặc không có: thôi thu tạm. Bài đang đợi hiện điểm thì hiện luôn.
+function settle(mine) { if (owed !== mine) return; owed = 0; if (held?.kind === 'score') held.free(); else pushState(); }
 async function planNow() {
   const song = state.now, mine = turn;
   if (!song || !loaded || loaded.type === 'youtube' || !canSplit(song) || !sharing()) return;
@@ -254,7 +281,7 @@ function learnAhead() {
 const wantsSplit = (key) => [state.now, ...queue.list()].some((i) => i?.noVoice && library.keyOf(i) === key);
 function dropSplit(song) { const key = library.keyOf(song); if (!wantsSplit(key)) splitter.cancel(key); }
 // Bỏ việc của các bài không còn trong hàng chờ.
-const forget = () => partner.keepOnly(new Set([state.now, ...queue.list()].filter(Boolean).map((i) => library.keyOf(i))));
+const forget = () => partner.keepOnly(new Set([...[state.now, ...queue.list()].filter(Boolean).map((i) => library.keyOf(i)), ...[...late.values()].map((x) => x.key)]));
 const lowDisk = () => { const disk = fs.statfsSync(state.store.path || app.getPath('userData')); return disk.bavail * disk.bsize < MIN_FREE; };
 
 // ---------- Màn hình ----------
@@ -404,11 +431,12 @@ function load(item, song, extra = {}, again = false) {
   toStage({ name: 'voice', level: settings.voiceLevel });
   if (again && state.rate !== 100) toStage({ name: 'rate', value: state.rate });
   now.noVoice = !!(song.noVoice || item.voice);
+  owed = item.type === 'file' && !item.notes && wantsGuide(song) && !partner.cached(library.keyOf(song), 'not') ? turn : 0;
   const patch = { now, key: 0, ...(!again && { rate: 100 }), voice: item.voice ? settings.voiceLevel : null, download: null, message: '', ...extra };
   if (again) pushState(patch); else { library.sung(song); if (louds.has(library.keyOf(song))) library.setLoudness(song, louds.get(library.keyOf(song))); if (item.type === 'file') shelf.touch(library.keyOf(song)); newRound({ ...patch, videos: shelf.summary() }); }
   sendInfo();
   hearMusic(song);
-  if (now.noVoice && !item.voice) splitNow(); else if (item.type === 'file' && !item.voice && canSplit(song) && hasSinger(song)) splitter.warm();
+  if (item.type === 'file' && !item.voice && canSplit(song) && hasSinger(song)) splitter.warm();
   guideNow();
   planNow();
 }
@@ -449,7 +477,7 @@ async function analyzeSong(song, key) {
 }
 async function hearMusic(song) {
   const key = library.keyOf(song);
-  control.webContents.send('melody', { round: state.round, notes: loaded?.notes || loaded?.some || [], loose: !!(loaded?.loose || loaded?.some) });
+  control.webContents.send('melody', { round: state.round, notes: loaded?.notes || loaded?.some || [], loose: !!(loaded?.loose || loaded?.some), whole: !!loaded?.notes && owed === turn, level: settings.level });
   if (!settings.scoring) { if (settings.even && loudOf(song) === null) await songSound(song).catch((e) => log('chưa đo được độ to', { key, message: e.message })); return; }
   try {
     if (!heard.has(key)) {
@@ -462,12 +490,22 @@ async function hearMusic(song) {
   } catch (e) { heard.delete(key); log('không nghe được nhạc', { key, message: e.message }); }
 }
 function onScore(s) {
+  if (s?.whole && late.has(s.round)) return rescore(s);
   if (s?.round !== state.round || !state.now || !settings.scoring) return;
   const parts = Object.fromEntries(['note', 'tune', 'steady', 'full', 'hold', 'feel'].map((k) => [k, s.parts?.[k] == null ? null : clamp(s.parts[k], 0, 1)]));
   const sides = duel.singing() && duel.kind() === 'chung' && Array.isArray(s.sides) ? [0, 1].map((i) => (s.sides[i]?.enough ? Math.round(clamp(s.sides[i].score, 0, 100)) : null)) : null;
   if (sides && settings.liveScore) toStage({ name: 'duel-live', scores: sides });
   live = { sides, score: Math.round(clamp(s.score, 0, 100)), parts, comment: String(s.comment || '').slice(0, 200), enough: !!s.enough, leak: !!s.leak, sung: Math.round(clamp(s.sung, 0, 1e5)), ...(s.total > 0 && { right: Math.round(clamp(s.right, 0, 1e4)), notes: Math.round(clamp(s.total, 0, 1e4)) }) };
   toStage({ name: 'live', score: settings.liveScore && live.enough && !live.leak && !sides ? live.score : null });
+  if (s.whole) settle(turn);
+}
+// Bản đối chứng về sau khi đã hiện điểm: sửa lại điểm trong bảng xếp hạng.
+function rescore(s) {
+  const x = late.get(s.round), score = Math.round(clamp(s.score, 0, 100)); late.delete(s.round);
+  log('chấm lại', { was: x.score, score, right: s.right, notes: s.total });
+  if (!s.enough || s.leak || !(s.total > 0) || score === x.score || !library.rescore(x.n, score)) return pushState();
+  if (x.recording) recordings.score(score, x.recording);
+  pushBoard(); pushState({ message: tr`Đã chấm lại bài "${x.title}" theo bản có ca sĩ: ${score} điểm.` });
 }
 // Chốt điểm của bài vừa hát. Hát quá ít, hoặc micro nghe cả nhạc, thì không có điểm.
 function finishScore() {
@@ -490,12 +528,15 @@ function finishScore() {
   log('điểm', { ...r, ...place, level: settings.level });
   pushBoard();
   recordings.score(r.score);
+  if (owed === turn && !counts) { late.set(state.round, { turn, key: library.keyOf(song), n: place.n, title: song.title, score: r.score, level: settings.level, recording: recordings.active() }); if (late.size > 3) late.delete(late.keys().next().value); }
   if (counts) duel.add([r.score]);
   return { ...r, ...place, title: song.title, by: song.by, celebrate: settings.autoFx, final: duel.done() ? duel.finish() : null };
 }
 const pushBoard = () => pushState({ board: library.board(settings.sessionAt), names: library.names() });
 
 function stopCurrent() {
+  if (held?.kind === 'score') finishScore(); // đang đợi chấm mà vào bài khác: ghi điểm tính tới lúc này
+  held = null; owed = 0; state.download = null;
   clearTimeout(nextTimer);
   startNow = null;
   scoreUntil = 0;
@@ -515,8 +556,16 @@ function stopCurrent() {
   }
 }
 
-// Hết bài, hoặc bấm chuyển khi bài gần xong: hiện điểm rồi mới sang bài kế tiếp.
+// Hết bài mà bản đối chứng chưa xong thì đợi thêm một lát để chấm đủ cả đoạn đầu. Lâu quá thì hiện điểm tạm, bản đối chứng về sau thì chấm lại.
 function endSong() {
+  if (held) return;
+  if (owed !== turn || !live?.enough || live.leak) return closeSong();
+  const wish = held = { kind: 'score', free: () => { clearTimeout(timer); if (held !== wish) return; held = null; closeSong(); } }, timer = setTimeout(() => wish.free(), CHECK);
+  toStage({ name: 'hold', label: tr('Đang chấm điểm, vui lòng chờ'), title: state.now.title, text: tr('Đang so từng nốt với bản có ca sĩ') });
+  pushState({ download: { label: tr('Đang chấm điểm, vui lòng chờ'), percent: null, kind: 'score' } });
+}
+// Hiện điểm rồi mới sang bài kế tiếp.
+function closeSong() {
   const leak = settings.scoring && live?.leak, result = finishScore();
   const final = result?.final, card = result && result.score !== undefined ? result : null;
   playNext({ result: card, final, pause: (card ? SCORE_CARD : 0) + (final ? FINAL_CARD : 0) || (queue.list().length ? NEXT_CARD : 0) });
@@ -548,6 +597,7 @@ function playNext({ pause = 0, result = null, final = null } = {}) {
   const begin = (early) => { startNow = null; clearTimeout(nextTimer); if (turn === mine) play(song, mine, !!pause && !result && !final && !early); };
   if (song.type === 'youtube') downloader.open(song.id).catch(() => {}); // tận dụng lúc hiện thẻ để mở trước
   if (wantsGuide(song)) learn('not', song, true);
+  if (needsSplit(song)) { splitter.lead(library.keyOf(song)); splitSong(song, { first: true }).catch(() => {}); } // tách luôn trong lúc hiện điểm bài trước
   pushState();
   sendInfo();
   if (pause) { startNow = () => begin(true); nextTimer = setTimeout(begin, pause); } else begin();
@@ -576,7 +626,8 @@ async function playFile(song, mine, force = false) {
       toStage({ name: 'notice', turn, label: tr('Đang chuyển đổi để phát được'), title: song.title, text: whose(song) });
       pushState({ message: '', download: { label: tr(CHANGING), percent: converter.progress(key) } });
     } });
-    if (turn === mine) load({ type: 'file', url: server.addMedia(file) }, song, {}, force);
+    const message = turn === mine ? await splitFirst(song, mine) : '';
+    if (turn === mine) load({ type: 'file', url: server.addMedia(file) }, song, message ? { message } : {}, force);
   } catch (e) { if (turn === mine) official(song, e.message); }
 }
 const CHANGING = 'Đang chuyển đổi file để phát được';
@@ -590,9 +641,13 @@ async function play(song, mine, cardShown) {
     if (!cardShown) toStage({ name: 'notice', turn, label: tr('Đang mở bài'), title: song.title, text: whose(song) });
   }
   try {
-    const r = await downloader.open(id);
+    let r = await downloader.open(id);
     if (turn !== mine) return;
     if (song.title === id || !song.title) song.title = r.title;
+    r.finished?.catch(() => {});
+    const message = await splitFirst(song, mine);
+    if (turn !== mine) return;
+    if (downloader.cached(id)) r = await downloader.open(id); // vừa đợi vừa tải xong rồi
     const item = { type: 'file', videoId: id };
     if (r.file) item.url = server.addMedia(r.file);
     else {
@@ -604,7 +659,7 @@ async function play(song, mine, cardShown) {
     const test = { ok: true, id, seconds: +((Date.now() - started) / 1000).toFixed(1), kind: r.file ? 'file có sẵn' : 'vừa tải vừa phát' };
     results.tests.open = test;
     log('mở được bài', test);
-    load(item, song);
+    load(item, song, message ? { message } : {});
   } catch (e) {
     results.tests.open = { ok: false, id, message: e.message };
     log('tải lỗi', { id, message: e.message });
@@ -761,12 +816,13 @@ const ACTIONS = {
   play({ qid }) { if (!queue.list().some((i) => i.qid === +qid)) return; putBack(); queue.toFront(+qid); playNext(); },
   // Đang hiện điểm mà bấm chuyển thì vào bài kế tiếp luôn. Bài đã hát quá 70% thì vẫn có điểm.
   skip() {
+    if (held?.kind === 'score') return held.free();
     if (startNow) return startNow();
     if (state.now && status.duration && status.time / status.duration > 0.7) endSong(); else playNext();
   },
-  toggle: () => toStage({ name: 'toggle' }),
-  restart() { toStage({ name: 'restart' }); if (state.now) { splitter.hint(library.keyOf(state.now), 0); partner.hint(library.keyOf(state.now), 0); newRound(); hearMusic(state.now); planNow(); } },
-  seek({ time }) { time = clamp(time, 0, 1e5); toStage({ name: 'seek', time }); if (state.now) { splitter.hint(library.keyOf(state.now), time); partner.hint(library.keyOf(state.now), time); } },
+  toggle() { if (!held) toStage({ name: 'toggle' }); },
+  restart() { if (held?.kind === 'split') return; if (held) { held = null; state.download = null; } toStage({ name: 'restart' }); if (state.now) { splitter.hint(library.keyOf(state.now), 0); partner.hint(library.keyOf(state.now), 0); newRound(); hearMusic(state.now); planNow(); } },
+  seek({ time }) { if (held) return; time = clamp(time, 0, 1e5); toStage({ name: 'seek', time }); if (state.now) { splitter.hint(library.keyOf(state.now), time); partner.hint(library.keyOf(state.now), time); } },
   volume({ value }) { pushState({ volume: Math.round(clamp(value, 0, 100)) }); toStage({ name: 'volume', value: state.volume }); },
   key({ value }) { if (!state.now?.full) return; pushState({ key: Math.round(clamp(value, -6, 6)) }); toStage({ name: 'key', value: state.key }); },
   // Tông nam, tông nữ: tính từ tên bài hoặc từ các nốt ca sĩ hát.
@@ -783,6 +839,7 @@ const ACTIONS = {
     if (!state.now) return;
     level = clamp(level, 0, 1);
     if (loaded?.voice) { if (level < 1) saveSettings({ voiceLevel: level }); toStage({ name: 'voice', level }); return pushState({ voice: level }); }
+    if (held?.kind === 'split') { if (level < 1) { saveSettings({ voiceLevel: level }); toStage({ name: 'voice', level }); } else { held.free(); dropSplit(state.now); } return pushState(); } // đang đợi tách mà thôi không đợi nữa
     if (loaded?.type === 'youtube' || !canSplit(state.now)) throw new Error(tr('Bài này đang phát từ trang khác nên không tách giọng được.'));
     state.now.noVoice = level < 1;
     if (level < 1) { saveSettings({ voiceLevel: level }); toStage({ name: 'voice', level }); splitNow(); } else dropSplit(state.now);
@@ -1027,7 +1084,7 @@ function registerIpc() {
   // Trình duyệt chỉ cho xin nghe lại nhạc ngay sau một lần bấm, mà bản thu thì tự bắt đầu theo bài.
   handle('record-source', () => control.webContents.executeJavaScript('0', true).then(() => {}));
   handle('mirror-source', () => ({ id: stage.webContents.getMediaSourceId(control.webContents) }));
-  handle('play-direct', () => { if (state.now?.type === 'youtube' && !state.now.url && state.download) { const song = state.now; turn++; official(song, ''); } });
+  handle('play-direct', () => { if (state.now?.type === 'youtube' && !state.now.url && state.download && !held) { const song = state.now; turn++; official(song, ''); } });
   handle('remove-videos', async (keys) => {
     const want = [].concat(keys).map(String), using = [state.now, ...queue.list()].filter(Boolean).map(library.keyOf);
     partner.keepOnly(new Set([...shelf.list().map((x) => x.key).filter((k) => !want.includes(k)), ...using])); // đang tìm bản đối chứng cho bài sắp xóa thì thôi
@@ -1051,7 +1108,7 @@ function registerIpc() {
     if (cmd.newCode) { saveSettings({ token: newToken(), tokenAt: Date.now() }); remote.setToken(settings.token); }
     await phoneState();
   });
-  handle('get-state', () => ({ ...state, ...displayState(), now: nowView(), queue: queueView(), visual: canDraw(), voiceWish: settings.voiceLevel }));
+  handle('get-state', () => ({ ...wholeState(), ...displayState() }));
   listen('score', onScore);
   listen('sing', (s) => { if (loaded?.notes?.length || loaded?.some) toStage({ name: 'sing', t: +s?.t || 0, midi: Number.isFinite(s?.midi) ? s.midi : null }); });
   listen('stage-rect', (r) => {
@@ -1060,9 +1117,9 @@ function registerIpc() {
   });
   listen('sound-settings', () => { if (process.platform === 'win32') shell.openExternal('ms-settings:sound'); });
   listen('save-result', (key, value) => {
-    if (!['mic', 'audioOutput'].includes(key)) return;
+    if (!['mic', 'audioOutput', 'tape'].includes(key)) return;
     results.tests[key] = value;
-    log('kết quả ' + key, {});
+    log('kết quả ' + key, key === 'tape' ? value : {});
   });
   listen('stage-status', onStageStatus);
 }
@@ -1163,7 +1220,7 @@ app.whenReady().then(async () => {
     lastPush = Date.now();
     state.setup = p.step === 'tools' && [tr('bộ tách giọng'), tr('mô hình tách giọng')].includes(p.label) ? tr`Đang tải ${p.label} ${Math.round(p.percent)}%` : '';
     if (state.download?.label === tr(CHANGING) && state.now) state.download = { label: tr(CHANGING), percent: converter.progress(library.keyOf(state.now)) };
-    if (p.step === 'tools' && state.download) state.download = { label: tr`Lần đầu chạy: đang tải công cụ ${p.label}`, percent: Math.round(p.percent) };
+    if (p.step === 'tools' && state.download && !state.download.kind) state.download = { label: tr`Lần đầu chạy: đang tải công cụ ${p.label}`, percent: Math.round(p.percent) };
     pushState();
   };
   const test = SELFTEST ? require('./test/tu-kiem-tra') : null;

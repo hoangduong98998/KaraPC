@@ -38,6 +38,11 @@
   #cardLabel { font-size: clamp(12px, 2vw, 38px); color: var(--accent); }
   #cardTitle { font-size: clamp(18px, 4.4vw, 84px); font-weight: 800; line-height: 1.25; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   #cardText { font-size: clamp(12px, 2vw, 38px); color: #d6d6d6; }
+  #cardBar { width: min(46vw, 100%); height: clamp(5px, .7vw, 14px); margin-top: 1vh; appearance: none; border: 0; border-radius: 1em; overflow: hidden; background: #ffffff22; }
+  #cardBar::-webkit-progress-bar { background: none; }
+  #cardBar::-webkit-progress-value { background: var(--accent); border-radius: 1em; transition: width .5s; }
+  #cardBar:indeterminate { background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat #ffffff22; background-size: 40% 100%; animation: wait 1.6s linear infinite; }
+  @keyframes wait { from { background-position: -70% 0; } to { background-position: 170% 0; } }
   #cardQr { flex: none; text-align: center; font-size: clamp(10px, 1.5vw, 28px); color: #d6d6d6; }
   #cardQrCode svg { display: block; width: min(24vw, 42vh); border-radius: 1vw; }
   /* Mã QR ở góc trên phải để không che lời bài hát, tên bài tiếp theo lùi sang trái nhường chỗ. */
@@ -104,7 +109,7 @@
   #greet { z-index: 2; inset: 15vh auto auto 50%; translate: -50% 0; width: max-content; height: auto; max-width: 86vw; padding: .3em .7em; border-radius: .35em; background: rgb(0 0 0 / .72); color: #ffe08a; text-align: center; text-wrap: balance; font-size: clamp(20px, 5.4vw, 104px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; pointer-events: none; animation: greet 7s both; }
   @keyframes greet { 0% { opacity: 0; transform: scale(.6); } 6% { opacity: 1; transform: scale(1.05); } 9%, 93% { opacity: 1; transform: none; } 100% { opacity: 0; } }
   #own { z-index: 2; inset: 14vh auto auto 50%; translate: -50% 0; width: auto; height: auto; min-width: 22vw; max-width: 46vw; max-height: 46vh; object-fit: contain; pointer-events: none; animation: greet 4.5s both; }
-  @media (prefers-reduced-motion: reduce) { #say, #score.done .number { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #say, #score.done .number, #cardBar:indeterminate { animation: none; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -115,7 +120,7 @@
   <audio id="beat"></audio>
   <div id="wall"></div>
   <div id="card">
-    <div><img id="cardLogo" src="logo.svg" alt=""><span id="cardLabel">KaraPC</span><span id="cardTitle">Chọn một bài để bắt đầu</span><span id="cardText"></span></div>
+    <div><img id="cardLogo" src="logo.svg" alt=""><span id="cardLabel">KaraPC</span><span id="cardTitle">Chọn một bài để bắt đầu</span><span id="cardText"></span><progress id="cardBar" max="100" hidden></progress></div>
     <div id="cardQr" hidden><div id="cardQrCode"></div>Quét để chọn bài</div>
   </div>
   <div id="score" hidden>

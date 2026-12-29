@@ -169,7 +169,7 @@ function show(s) {
   document.querySelector('[data-list=folder]').hidden = !s.folder;
   $('mini').hidden = !s.now;
   $('now').textContent = s.now?.title || '';
-  $('nowBy').textContent = s.opening ? tr('Đang mở bài') : s.now?.by ? tr`${s.now.by} chọn` : '';
+  $('nowBy').textContent = s.waiting ? (s.waiting === 'split' ? tr('Đang tách lời, vui lòng chờ') : tr('Đang chấm điểm, vui lòng chờ')) : s.opening ? tr('Đang mở bài') : s.now?.by ? tr`${s.now.by} chọn` : '';
   $('count').textContent = s.queue.length || '';
   $('empty').hidden = s.queue.length > 0;
   const key = JSON.stringify(s.queue);

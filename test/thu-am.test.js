@@ -13,7 +13,7 @@ test('cất bản thu, đo mức giọng, bỏ bản quá ngắn, xóa sau 24 gi
   r.chunk('khac', second.buffer); r.score(91); r.end(id);
   await until(() => r.list().length);
   const [one] = r.list();
-  assert.equal(one.seconds, 20); assert.equal(one.score, 91);
+  assert.equal(one.seconds, 20); assert.equal(one.score, 91); r.score(95, id); assert.equal(r.list()[0].score, 95);
   assert.ok(Math.abs(r.open(id).gain - 10) < 0.2, 'giọng nhỏ hơn nhạc 8 lần thì được nâng lên');
   const short = r.begin({ title: 'Ngắn', rate: 8000 }); r.chunk(short, second.buffer); r.end(short); await until(() => !fs.existsSync(path.join(dir, 'ban-thu-tam', `${short}.pcm`)));
   assert.equal(r.list().length, 1);

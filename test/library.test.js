@@ -41,6 +41,7 @@ test('xếp hạng theo buổi, sửa tên, xóa điểm', () => {
   assert.deepStrictEqual([b.rank, b.total], [1, 2]);
   assert.strictEqual(lib.addScore({ title: 'C', score: 80, level: 'vua' }, since).rank, 3, 'bằng điểm thì người hát trước đứng trên');
   lib.nameScore(b.n, '  Hoàng  '); assert.strictEqual(lib.board(since)[0].by, 'Hoàng');
+  assert.ok(lib.rescore(b.n, 97)); assert.strictEqual(lib.board(since)[0].score, 97); assert.ok(!lib.rescore(999, 50)); // chấm lại khi bản đối chứng về muộn
   assert.deepStrictEqual(lib.names().sort(), ['Hoàng', 'Lan']);
   lib.removeScore(b.n); assert.deepStrictEqual(lib.board(since).map((s) => s.title), ['A', 'C']);
 });
