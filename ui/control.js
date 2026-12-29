@@ -482,8 +482,9 @@ $('greetForm').onsubmit = async (e) => { e.preventDefault(); const r = await act
 $('tickerForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ ticker: $('ticker').value }); $('tickerNote').textContent = r.error || ($('ticker').value.trim() ? 'Đã lưu. Chữ chạy ở mép trên màn hình chờ và thẻ điểm.' : 'Đã tắt chữ chạy.'); };
 $('mood').onclick = (e) => { const b = e.target.closest('button'); if (b) kara.options({ mood: b.dataset.mood }); };
 const BACKS = [['tron', 'Đen trơn'], ['ruou', 'Đỏ rượu'], ['dem', 'Xanh đêm'], ['ngoc', 'Xanh ngọc'], ['den', 'Đèn sân khấu'], ['loa', 'Lưới loa'], ['song', 'Sóng nhạc'], ['trong', 'Trống đồng']];
-$('back').append(...BACKS.map(([id, name]) => { const b = el('button', { type: 'button' }), art = el('i'); b.dataset.back = art.dataset.nen = id; b.append(art, name); return b; }));
-$('back').onclick = (e) => { const b = e.target.closest('button'); if (b) kara.options({ back: b.dataset.back }); };
+const LIGHTS = [['trang', 'Trắng ngà'], ['dao', 'Hồng đào'], ['troi', 'Trời xanh'], ['com', 'Cốm non'], ['giay', 'Giấy dó'], ['gach', 'Gạch bông'], ['khuong', 'Khuông nhạc'], ['mai', 'Hoa mai']];
+$('back').append(...[['back', BACKS], ['light', LIGHTS]].map(([option, list]) => { const box = el('div'); box.dataset.option = option; box.append(...list.map(([id, name]) => { const b = el('button', { type: 'button' }), art = el('i'); b.dataset.back = art.dataset.nen = id; b.append(art, name); return b; })); return box; }));
+$('back').onclick = (e) => { const b = e.target.closest('button'); if (b) kara.options({ [b.parentNode.dataset.option]: b.dataset.back }); };
 $('theme').onclick = (e) => { const b = e.target.closest('button'); if (b) kara.options({ theme: b.dataset.theme }); };
 $('even').onchange = (e) => kara.options({ even: e.target.checked });
 $('lag').oninput = (e) => { $('lagText').textContent = lagName(+e.target.value); kara.options({ lag: +e.target.value }); };
@@ -521,9 +522,9 @@ function showScores(s) {
   if (document.activeElement !== $('fxVolume')) $('fxVolume').value = s.options.fxVolume;
   const own = JSON.stringify(s.sounds);
   if (own !== soundKey) { soundKey = own; $('ownSounds').replaceChildren(...s.sounds.map((x) => { const b = el('button', { textContent: x.label, title: x.label }); b.dataset.effect = x.name; return b; })); }
-  const root = document.documentElement.dataset; root.theme = s.options.theme; $('backBox').hidden = s.options.theme === 'sang';
-  if (s.options.theme === 'sang') delete root.nen; else root.nen = s.options.back;
-  for (const [id, value] of [['theme', s.options.theme], ['back', s.options.back], ['mood', s.options.mood]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset[id] === value);
+  const root = document.documentElement.dataset, option = s.options.theme === 'sang' ? 'light' : 'back'; root.theme = s.options.theme; root.nen = s.options[option];
+  for (const box of $('back').children) { box.hidden = box.dataset.option !== option; for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.back === s.options[box.dataset.option]); }
+  for (const [id, value] of [['theme', s.options.theme], ['mood', s.options.mood]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset[id] === value);
   $('even').checked = s.options.even; $('guest').checked = s.options.guest; $('fair').setAttribute('aria-pressed', !!s.options.fair);
   if (document.activeElement !== $('lag')) { $('lag').value = s.options.lag; $('lagText').textContent = lagName(s.options.lag); }
   for (const id of ['ticker', 'pin']) if (document.activeElement !== $(id) && $(id).dataset.is !== s.options[id]) $(id).value = $(id).dataset.is = s.options[id];
@@ -636,7 +637,7 @@ function showDuel(s) {
 }
 
 // ---------- Giới thiệu ----------
-const CREDITS = [['electron', 'Electron', 'khung chạy phần mềm', 'MIT'], ['ytdlp', 'yt-dlp', 'tìm và tải video', 'Unlicense, GPL 3'], ['ffmpeg', 'FFmpeg', 'ghép và chuyển đổi video', 'GPL'], ['uvr', 'Ultimate Vocal Remover', 'mô hình tách giọng ca sĩ', 'MIT'], ['onnx', 'ONNX Runtime', 'chạy mô hình tách giọng', 'MIT'], ['stretch', 'Signalsmith Stretch', 'đổi tông', 'MIT'], ['qr', 'qrcode-generator', 'vẽ mã QR', 'MIT'], ['lucide', 'Lucide', 'hình trên các nút', 'ISC'], ['font', 'Be Vietnam Pro', 'phông chữ', 'OFL 1.1'], ['sound', 'Freesound', 'tiếng vỗ tay, hò reo', 'CC0']];
+const CREDITS = [['electron', 'Electron', 'khung chạy phần mềm', 'MIT'], ['ytdlp', 'yt-dlp', 'tìm và tải video', 'Unlicense, GPL 3'], ['ffmpeg', 'FFmpeg', 'ghép và chuyển đổi video', 'GPL'], ['uvr', 'Ultimate Vocal Remover', 'mô hình tách giọng ca sĩ', 'MIT'], ['onnx', 'ONNX Runtime', 'chạy mô hình tách giọng', 'MIT'], ['stretch', 'Signalsmith Stretch', 'đổi tông', 'MIT'], ['qr', 'qrcode-generator', 'vẽ mã QR', 'MIT'], ['lucide', 'Lucide', 'hình trên các nút', 'ISC'], ['font', 'Be Vietnam Pro', 'phông chữ', 'OFL 1.1'], ['sound', 'Freesound', 'tiếng vỗ tay, hò reo', 'CC0'], ['drum', 'Tom Mai, Wikimedia Commons', 'hình trống đồng Đông Sơn', 'CC0']];
 $('credits').append(...CREDITS.map(([page, name, use, terms]) => { const b = el('button', { className: 'link', textContent: name }); b.dataset.page = page; return el('li', {}, b, el('span', { textContent: use }), el('i', { textContent: terms })); }));
 function showAbout(a) {
   if ($('version').textContent) return;

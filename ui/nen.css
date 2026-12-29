@@ -1,4 +1,4 @@
-/* Kiểu nền cho giao diện tối. Mỗi kiểu có màu nền, màu thanh tiêu đề (khớp với BACKS trong main.js) và họa tiết. Họa tiết để thật tối cho chữ dễ đọc.
+/* Kiểu nền cho giao diện tối và sáng. Mỗi kiểu có màu nền, màu thanh tiêu đề (khớp với BACKS và LIGHTS trong main.js) và họa tiết. Họa tiết để thật mờ cho chữ dễ đọc.
    data-nen đặt ở thẻ html để đổi cả phần mềm, và ở từng ô mẫu trong thẻ Cài đặt. */
 [data-nen] { --art: none; --art-size: cover; --art-at: center; }
 [data-nen=tron] { --bg: #0f0f0f; --bar: #181818; }
@@ -17,13 +17,29 @@
 [data-nen=trong] { --bg: #110b06; --bar: #1c1209; --pop: #281b0f; --field: #080402; --well: #0c0704; --picked: #4a2413;
   --art: url(nen/trong.svg), radial-gradient(80% 90% at 70% 56%, #3f2510 0%, transparent 72%); }
 /* Nền có màu hoặc họa tiết thì các ô phím và cột bên dùng màu trong để nền hiện qua. */
-[data-nen]:not([data-nen=tron]) { --panel: rgb(255 255 255 / .055); --key: rgb(255 255 255 / .11); --over: rgb(255 255 255 / .19); --line: rgb(255 255 255 / .11); --hole: rgb(255 255 255 / .09); --edge: rgb(255 255 255 / .3); --track: rgb(255 255 255 / .32); --muted: #b9b4b2; --dock: rgb(0 0 0 / .34); }
+[data-nen]:is([data-nen=ruou], [data-nen=dem], [data-nen=ngoc], [data-nen=den], [data-nen=loa], [data-nen=song], [data-nen=trong]) { --panel: rgb(255 255 255 / .055); --key: rgb(255 255 255 / .11); --over: rgb(255 255 255 / .19); --line: rgb(255 255 255 / .11); --hole: rgb(255 255 255 / .09); --edge: rgb(255 255 255 / .3); --track: rgb(255 255 255 / .32); --muted: #b9b4b2; --dock: rgb(0 0 0 / .34); }
+
+/* Giao diện sáng. Viết [data-nen] hai lần để được ưu tiên hơn bảng màu sáng trong control.css. */
+[data-nen=trang][data-nen] { --bg: #f4f3f0; --bar: #e9e7e2; }
+[data-nen=dao][data-nen] { --bg: #fbf1ef; --bar: #f6dfdd; --picked: #f7d3cf;
+  --art: radial-gradient(120% 95% at 6% 0%, #f6bfc0 0%, #fadcd9 40%, transparent 76%), radial-gradient(90% 80% at 100% 100%, #fbdcb4 0%, transparent 66%); }
+[data-nen=troi][data-nen] { --bg: #eff5fa; --bar: #d8e8f4; --picked: #cfe2f2;
+  --art: radial-gradient(115% 95% at 92% 0%, #a9d2f0 0%, #cfe5f5 42%, transparent 78%), radial-gradient(90% 80% at 0% 100%, #fbe6c6 0%, transparent 62%); }
+[data-nen=com][data-nen] { --bg: #f3f6ea; --bar: #e0ebcd; --picked: #d5e6ba;
+  --art: radial-gradient(115% 95% at 8% 0%, #bfdc93 0%, #dcebc3 42%, transparent 78%), radial-gradient(90% 80% at 100% 100%, #f8e7a9 0%, transparent 62%); }
+[data-nen=giay][data-nen] { --bg: #f3ead8; --bar: #e8dcc4; --picked: #ecd5b0; --art: url(nen/giay.svg), radial-gradient(100% 100% at 50% 40%, #f8f1e3 0%, #ecdfc6 100%); }
+[data-nen=gach][data-nen] { --bg: #f3ede1; --bar: #e6decf; --picked: #ecd3c4; --art: url(nen/gach.svg); --art-size: 104px 104px; --art-at: 0 0; }
+[data-nen=khuong][data-nen] { --bg: #f7f3ea; --bar: #ebe4d5; --picked: #ecdcc0; --art: url(nen/khuong.svg), linear-gradient(170deg, #fbf8f1 0%, #f1ead9 100%); }
+[data-nen=mai][data-nen] { --bg: #fbf5e6; --bar: #f3e7c8; --picked: #f6e0a4; --art: url(nen/mai.svg), radial-gradient(90% 90% at 100% 0%, #fbe9b8 0%, transparent 70%); }
+[data-nen]:is([data-nen=dao], [data-nen=troi], [data-nen=com], [data-nen=giay], [data-nen=gach], [data-nen=khuong], [data-nen=mai]) { --panel: rgb(255 255 255 / .62); --key: rgb(40 26 12 / .09); --over: rgb(40 26 12 / .17); --line: rgb(40 26 12 / .15); --hole: rgb(40 26 12 / .08); --edge: rgb(40 26 12 / .42); --track: rgb(40 26 12 / .3); --well: rgb(40 26 12 / .14); --muted: #514c45; --gold: #935400; --dock: rgb(255 255 255 / .6); }
+[data-nen]:is([data-nen=gach], [data-nen=mai]) { --key: rgb(231 222 205 / .86); --panel: rgb(255 255 255 / .76); --hole: rgb(226 217 200 / .8); }
+#back [data-nen=gach] { --art-size: 34px 34px; }
 html[data-nen] body, #back i { background-color: var(--bg); background-image: var(--art); background-size: var(--art-size); background-position: var(--art-at); }
 
 /* Ô chọn kiểu nền */
-#back { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
+#back > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
 #back button { flex-direction: column; gap: 6px; min-height: 0; padding: 0 0 2px; background: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-#back button i { width: 100%; aspect-ratio: 16 / 10; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
-#back button:hover i { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4); }
+#back button i { width: 100%; aspect-ratio: 16 / 10; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(128 128 128 / .38); }
+#back button:hover i { box-shadow: inset 0 0 0 1px rgb(128 128 128 / .8); }
 #back [aria-pressed=true] { color: var(--text); font-weight: 600; }
 #back [aria-pressed=true] i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold); }

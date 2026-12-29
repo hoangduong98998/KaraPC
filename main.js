@@ -42,7 +42,8 @@ const SCORE_ALONE = 20000; // hết hàng chờ thì điểm được hiện lâ
 const MIN_FREE = 2e9; // ngừng tải sẵn khi ổ đĩa còn dưới 2 GB
 const BAR = 36; // chiều cao thanh tiêu đề, khớp với hàng đầu tiên trong ui/control.css
 const BACKS = { tron: '#181818', ruou: '#21090e', dem: '#0b1524', ngoc: '#0a1c18', den: '#170d0c', loa: '#17191c', song: '#131622', trong: '#1c1209' }; // kiểu nền tối và màu thanh tiêu đề, khớp với --bar trong ui/control.css và ui/nen.css
-const barColors = ({ theme, back }) => (theme === 'sang' ? { color: '#e9e7e2', symbolColor: '#171717' } : { color: BACKS[back] || BACKS.tron, symbolColor: '#f4f4f4' });
+const LIGHTS = { trang: '#e9e7e2', dao: '#f6dfdd', troi: '#d8e8f4', com: '#e0ebcd', giay: '#e8dcc4', gach: '#e6decf', khuong: '#ebe4d5', mai: '#f3e7c8' }; // kiểu nền sáng
+const barColors = ({ theme, back, light }) => (theme === 'sang' ? { color: LIGHTS[light] || LIGHTS.trang, symbolColor: '#171717' } : { color: BACKS[back] || BACKS.tron, symbolColor: '#f4f4f4' });
 
 // Nơi chứa công cụ, cài đặt, danh sách bài, và cả bài đã tải nếu người dùng không chọn chỗ khác: %APPDATA%\KaraPC
 app.setPath('userData', path.join(process.env.KARA_APPDATA || app.getPath('appData'), 'KaraPC')); // KARA_APPDATA: để thử mà không đụng tới bài và điểm thật
@@ -821,7 +822,7 @@ function act(cmd, from = null) {
 const flag = (v) => !!v, oneOf = (list) => (v) => (list.includes(v) ? v : undefined), line = (n) => (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), whole = (lo, hi) => (v) => Math.round(clamp(v, lo, hi));
 const OPTIONS = {
   scoring: flag, liveScore: flag, autoFx: flag, lane: flag, autoSplit: flag, autoGuide: flag, record: flag, fair: flag, even: flag, guest: flag,
-  level: oneOf(['de', 'vua', 'kho']), findKind: oneOf(KINDS), keepHours: oneOf(KEEPS), roomGB: oneOf(ROOMS), mood: oneOf(['', 'tet', 'noel', 'sinh-nhat']), theme: oneOf(['toi', 'sang']), back: oneOf(Object.keys(BACKS)),
+  level: oneOf(['de', 'vua', 'kho']), findKind: oneOf(KINDS), keepHours: oneOf(KEEPS), roomGB: oneOf(ROOMS), mood: oneOf(['', 'tet', 'noel', 'sinh-nhat']), theme: oneOf(['toi', 'sang']), back: oneOf(Object.keys(BACKS)), light: oneOf(Object.keys(LIGHTS)),
   fxVolume: whole(0, 100), lag: whole(0, 500), ticker: line(200), speaker: line(120), wall: (v) => (/^([\w-]{11})?$/.test(v) ? v : undefined), pin: (v) => (/^(\d{4,8})?$/.test(v) ? v : undefined),
 };
 const cleanOptions = (o) => Object.fromEntries(Object.entries(OPTIONS).filter(([k]) => Object.hasOwn(o, k)).map(([k, clean]) => [k, clean(o[k])]).filter(([, v]) => v !== undefined));
@@ -839,7 +840,7 @@ function sendOptions() {
 // Thanh tiêu đề và ba nút của cửa sổ theo màu của giao diện đang chọn.
 let dressed = '';
 function dressWindow() {
-  const look = settings.theme + settings.back;
+  const look = [settings.theme, settings.back, settings.light].join();
   if (dressed === look) return;
   dressed = look; nativeTheme.themeSource = settings.theme === 'sang' ? 'light' : 'dark';
   try { win.setTitleBarOverlay({ ...barColors(settings), height: BAR }); } catch (e) { log('chưa đổi được màu thanh tiêu đề', { message: e.message }); }
@@ -1107,7 +1108,7 @@ app.whenReady().then(async () => {
   // Mã QR đổi sau mỗi buổi, nhưng giữ nguyên khi chỉ mở lại phần mềm giữa buổi.
   const same = settings.token && Date.now() - settings.tokenAt < HOURS_12;
   if (settings.liveScore === undefined && settings.scoring === false) settings.scoring = true; // bản cũ chỉ có một nút cho cả hai việc: tắt nó là không muốn thấy điểm lúc đang hát
-  saveSettings({ scoring: true, liveScore: false, level: 'de', autoFx: true, fxVolume: 80, lane: true, autoSplit: false, autoGuide: true, voiceLevel: 0, record: false, mix: null, findKind: 'karaoke', wall: WALL, keepHours: 24, roomGB: 20, folder: '', store: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', back: 'den', guest: false, pin: '', ...settings, tokenAt: Date.now(), ...(same ? {} : { token: newToken() }), sessionAt: (same && settings.sessionAt) || Date.now(), ...(SELFTEST || settings.keepFrom ? {} : { keepFrom: Date.now() }) }); // keepFrom: lần đầu mở bản có cài đặt thời gian giữ, để các bài tải từ trước không mất ngay khi bạn chưa kịp chọn
+  saveSettings({ scoring: true, liveScore: false, level: 'de', autoFx: true, fxVolume: 80, lane: true, autoSplit: false, autoGuide: true, voiceLevel: 0, record: false, mix: null, findKind: 'karaoke', wall: WALL, keepHours: 24, roomGB: 20, folder: '', store: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', back: 'den', light: 'giay', guest: false, pin: '', ...settings, tokenAt: Date.now(), ...(same ? {} : { token: newToken() }), sessionAt: (same && settings.sessionAt) || Date.now(), ...(SELFTEST || settings.keepFrom ? {} : { keepFrom: Date.now() }) }); // keepFrom: lần đầu mở bản có cài đặt thời gian giữ, để các bài tải từ trước không mất ngay khi bạn chưa kịp chọn
   if (SELFTEST) { kept = { ...settings }; Object.assign(settings, { scoring: true, liveScore: true, level: 'vua', autoFx: true, lane: true, autoSplit: false, record: false, mix: null, folder: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', guest: false, pin: '' }); }
 
   server = createServer(__dirname);

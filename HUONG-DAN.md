@@ -46,7 +46,10 @@ Mở bằng biểu tượng **KaraPC** trên màn hình nền hoặc trong menu 
 
 ## Giao diện và kiểu nền
 
-Thẻ **Cài đặt**, mục **Giao diện**: chọn **Tối** hoặc **Sáng**. Giao diện tối có tám kiểu nền: Đen trơn, Đỏ rượu, Xanh đêm, Xanh ngọc, Đèn sân khấu, Lưới loa, Sóng nhạc và Trống đồng. Bấm vào ô nào là đổi ngay.
+Thẻ **Cài đặt**, mục **Giao diện**: chọn **Tối** hoặc **Sáng**. Mỗi giao diện có tám kiểu nền, bấm vào ô nào là đổi ngay, và phần mềm nhớ riêng kiểu nền của từng giao diện.
+
+- **Tối:** Đen trơn, Đỏ rượu, Xanh đêm, Xanh ngọc, Đèn sân khấu, Lưới loa, Sóng nhạc, Trống đồng.
+- **Sáng:** Trắng ngà, Hồng đào, Trời xanh, Cốm non, Giấy dó, Gạch bông, Khuông nhạc, Hoa mai.
 
 ## Tắt giọng ca sĩ
 

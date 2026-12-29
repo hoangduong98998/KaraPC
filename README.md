@@ -16,9 +16,9 @@ Phần mềm hát karaoke cho Windows. Tìm bài trên YouTube, chiếu ra TV, c
 - **Âm thanh:** đổi tông, tốc độ, chọn tông nam hoặc nữ, giữ các bài to bằng nhau, chỉnh tiếng khớp với hình.
 - **Thi hát:** mỗi bên một bài, hoặc chung một bài chia lời nam, lời nữ.
 - **Thu âm** giọng hát kèm nhạc, **cổ vũ** bằng tiếng và hiệu ứng, danh sách riêng, bảng xếp hạng, sao lưu.
-- **Giao diện** sáng hoặc tối, tám kiểu nền tối.
+- **Giao diện** sáng hoặc tối, mỗi loại có tám kiểu nền.
 
-![Tám kiểu nền của giao diện tối](hinh/kieu-nen.jpg)
+![Các kiểu nền của giao diện tối và giao diện sáng](hinh/kieu-nen.jpg)
 
 ## Cài đặt
 

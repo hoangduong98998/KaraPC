@@ -6,6 +6,7 @@ ui/tieng: tiếng thu thật từ Freesound, giấy phép CC0, bản cắt 5 gi�
   vo-tay.wav: Small Crowd Clapping 2, tác giả snakebarney, https://freesound.org/people/snakebarney/sounds/138114/
   ho-reo.wav: Bye_Bye_Claps_ses1, tác giả freesound, https://freesound.org/people/freesound/sounds/25292/
   khan-gia.wav: cheering and clapping crowd 1, tác giả AlaskaRobotics, https://freesound.org/people/AlaskaRobotics/sounds/221568/
+ui/nen/trong.svg: nền Trống đồng, đổi màu và rút gọn từ hình "Trống đồng Đông Sơn" của Tom Mai (Baokhang48812002) trên Wikimedia Commons, CC0 / phạm vi công cộng, https://commons.wikimedia.org/wiki/File:Tr%E1%BB%91ng_%C4%91%E1%BB%93ng_%C4%90%C3%B4ng_S%C6%A1n.svg
 Đi kèm bộ cài: Electron 45.8.2 (MIT, https://github.com/electron/electron), xem LICENSE.electron.txt và LICENSES.chromium.html
 Tải khi chạy lần đầu, không nằm trong bộ cài: yt-dlp (mã nguồn Unlicense, bản .exe đóng gói theo GPL 3 trở lên, https://github.com/yt-dlp/yt-dlp), FFmpeg qua ffmpeg-static b6.1.1 (GPL, https://github.com/eugeneware/ffmpeg-static)
 Tải khi tách giọng ca sĩ lần đầu, không nằm trong bộ cài: onnxruntime-node 1.31.1 (MIT, Microsoft, https://github.com/microsoft/onnxruntime), mô hình UVR-MDX-NET-Inst_HQ_3 của Ultimate Vocal Remover và các tác giả mô hình (MIT, https://github.com/Anjok07/ultimatevocalremovergui)
