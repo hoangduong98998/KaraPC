@@ -10,6 +10,7 @@ Mỗi mục là phần giới thiệu của một bản trên trang phát hành.
 - **Buổi mới:** thẻ **Điểm** có nút bắt đầu buổi mới, và nút **Xóa hết điểm** có hỏi lại. Nghỉ hát quá 6 tiếng thì phần mềm tự sang buổi mới.
 - **Tên người hát:** ô ghi tên nằm ngay cạnh thanh tìm. Bản thu sửa được tên, và đổi tên ở bảng điểm thì bản thu của lượt hát đó đổi theo, ngược lại cũng vậy.
 - **Video nền trên TV 4K:** video của màn hình chờ được giữ ở Full HD rồi phóng to cho kín màn hình, nhẹ hơn cho máy.
+- **Riêng tư:** thư viện ONNX Runtime của Microsoft, dùng để tách giọng ca sĩ, mặc định tự gửi số liệu sử dụng về Microsoft. Từ bản này KaraPC tắt hẳn phần đó. Các bản trước chưa tắt.
 
 ## 1.4.0
 

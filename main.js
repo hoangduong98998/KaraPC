@@ -971,6 +971,7 @@ async function moveStore(to) {
 let hearError = '';
 // Đoạn ghi âm từ điện thoại (WebM hoặc MP4). Chưa có bộ nhận giọng nói thì tải, và báo điện thoại đợi.
 async function hearPhone(data) {
+  if (!data.length) { if (hearing.ready()) hearing.warm().catch(() => {}); return {}; } // vừa bấm micro: mở sẵn mô hình trong lúc người ta nói
   if (hearError) { const message = hearError; hearError = ''; throw new Error(message); }
   if (!hearing.ready()) { hearing.warm().catch((e) => { hearError = e.message; }); return { load: hearing.load() }; }
   await tools.ensure();
@@ -1340,6 +1341,7 @@ app.whenReady().then(async () => {
   await showAll();
   setInterval(phoneState, 60 * 1000); // Wi-Fi đổi địa chỉ thì mã QR cũng đổi theo
   log('khởi động', { displays: state.displays });
+  setTimeout(() => hearing.early().catch((e) => log('chưa mở sẵn được bộ nhận giọng nói', { message: e.message })), 5000);
   if (test) {
     const before = new Set(shelf.list().map((x) => x.key));
     // Xong thì xóa các bài do tự kiểm tra tải về, để mục Đã tải chỉ có bài của bạn.

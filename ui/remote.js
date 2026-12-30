@@ -127,7 +127,7 @@ async function listen() {
   const recorder = new MediaRecorder(stream), parts = [], ctx = new AudioContext(), meter = ctx.createAnalyser(), wave = new Float32Array(meter.fftSize), ended = createEnding(); let timer;
   ctx.createMediaStreamSource(stream).connect(meter); ctx.resume();
   recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-  $('note').textContent = tr('Đang nghe. Nói tên bài hoặc ca sĩ...'); $('talk').classList.add('on');
+  $('note').textContent = tr('Đang nghe. Nói tên bài hoặc ca sĩ...'); $('talk').classList.add('on'); sendSound(null).catch(() => {});
   await new Promise((done) => {
     talk = { stop: done }; recorder.start();
     let last = performance.now(); const from = last;
@@ -144,13 +144,14 @@ async function listen() {
   ctx.close();
   heard(new Blob(parts, { type: recorder.mimeType }));
 }
+const sendSound = (body) => fetch('/api/hear', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Kara': code }, body });
 async function heard(sound) {
   const mine = ++asked;
   $('note').textContent = tr('Đang đổi giọng nói thành chữ...');
   for (;;) {
     let r;
     try {
-      const res = await fetch('/api/hear', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Kara': code }, body: sound });
+      const res = await sendSound(sound);
       r = await res.json(); if (!res.ok) throw new Error(r.error);
     } catch (e) { if (mine === asked) $('note').textContent = tr`Chưa nghe được. ${e.message}`; return; }
     if (mine !== asked) return;
