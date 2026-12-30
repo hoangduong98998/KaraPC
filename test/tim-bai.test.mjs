@@ -19,6 +19,9 @@ test('giọng nói: chọn thứ tiếng nghe chắc hơn, bản kia làm lựa 
   const vi = (text, sure) => ({ lang: 'vi', text, sure }), en = (text, sure) => ({ lang: 'en', text, sure });
   assert.deepEqual(choose([vi('diễm xưa', 0.9), en('jim sue', 0.5)], 1.2), { text: 'diễm xưa', other: '' });
   assert.deepEqual(choose([vi('hét lâu', 0.62), en('hello adele', 0.93)], 1.4), { text: 'hello adele', other: 'hét lâu' });
+  assert.deepEqual(choose([vi('di tình hoàng thủy linh', 0.62), en('sitting one dwelling', 0.93)], 2), { text: 'sitting one dwelling', other: 'di tình hoàng thủy linh', clear: true });
+  for (const x of ['nghiêng nghiêng quyển giấy', 'khuya xuống phố', 'ước gì đường về', 'nguyễn huệ oai hùng']) assert.equal(choose([vi(x, 0.7), en('something', 0.95)], 1).clear, true, x);
+  for (const x of ['mi hart worn', 'yesy wan ser copnter', 'op mich lason', 'sep oe']) assert.equal(choose([vi(x, 0.7), en('something', 0.95)], 1).clear, undefined, x);
   assert.deepEqual(choose([vi('', 0), en('', 0)], 1), { text: '', other: '' }); assert.deepEqual(choose([vi('ờ', 0.2), en('', 0)], 1), { text: '', other: '' });
 });
 test('nói xong thì tự dừng, phòng ồn đều không bị tính là tiếng nói', () => {

@@ -164,8 +164,8 @@ async function heard(sound) {
   }
 }
 // Nghe nhầm một hai chữ là chuyện thường, nên hỏi YouTube xem câu gần giống mà người ta hay tìm là gì.
-async function doubt({ text, other }) {
-  const mine = asked, [same, second] = await Promise.all([text, other].map(async (q) => (q ? (await call('suggest', { q }).catch(() => ({}))).list || [] : []))), list = [...new Set([...same.filter((x) => x !== text.toLowerCase()).slice(0, 2), ...second.slice(0, 1)])];
+async function doubt({ text, other, clear }) {
+  const mine = asked, [same, second] = await Promise.all([text, other].map(async (q) => (q ? (await call('suggest', { q }).catch(() => ({}))).list || [] : []))), list = [...new Set([...same.filter((x) => x !== text.toLowerCase()).slice(0, 2), ...(second.length ? second.slice(0, 1) : clear ? [other] : [])])];
   if (mine !== asked || !list.length) return;
   $('heard').hidden = false; $('heard').lastElementChild.replaceChildren(...list.map((x) => el('button', { textContent: x, onclick: () => find(x) })));
 }
