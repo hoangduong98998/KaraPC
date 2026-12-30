@@ -18,7 +18,8 @@
   <div id="top">
     <form id="find" role="search">
       <div class="box">
-        <input id="query" type="search" placeholder="Tên bài, ca sĩ hoặc link YouTube" aria-label="Tìm bài hát" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false">
+        <input id="query" type="search" placeholder="Tên bài, ca sĩ hoặc link" aria-label="Tìm bài hát" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button type="button" id="talk" data-icon="mic" aria-label="Tìm bằng giọng nói"></button>
         <button data-icon="search" aria-label="Tìm"></button>
       </div>
     </form>
@@ -33,8 +34,10 @@
     <label class="name" id="nameBox">Tên của bạn, hiện cạnh bài bạn chọn<input id="name" type="text" maxlength="24" placeholder="Ví dụ: Hoa" autocomplete="nickname"></label>
     <p id="hello" hidden></p>
     <p id="note" role="status"></p>
+    <p id="heard" hidden>Hoặc bạn muốn tìm: <span></span></p>
   </div>
   <ul id="results"></ul>
+  <div id="pager" hidden><button id="prevPage" data-icon="chevron-left">Trang trước</button><span id="pageNote" role="status"></span><button id="nextPage" data-icon="chevron-right">Trang sau</button></div>
 </main>
 
 <main id="view-queue" class="pad" hidden>
@@ -88,6 +91,13 @@
     <button id="tab-cheer" data-icon="party-popper"><span>Cổ vũ</span></button>
   </nav>
 </footer>
+<dialog id="warn" aria-labelledby="warnTitle">
+  <h2 id="warnTitle">Điện thoại sắp cảnh báo</h2>
+  <p>Để dùng micro, trang này phải chạy bằng khóa bảo mật. Khóa do máy tính nhà bạn tự tạo nên điện thoại chưa quen và sẽ báo "không riêng tư" hoặc "không an toàn".</p>
+  <p id="stepsPhone"></p>
+  <p class="hint">Chỉ bấm bỏ qua với trang của máy tính này. Giọng nói chỉ gửi tới máy tính đang mở KaraPC.</p>
+  <button id="warnGo" class="primary">Đi tiếp</button><button id="warnNo">Thôi</button>
+</dialog>
 <script type="module" src="remote.js"></script>
 </body>
 </html>

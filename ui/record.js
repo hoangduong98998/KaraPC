@@ -80,7 +80,7 @@ export function createRecordings(box, { drawQr, busy }) {
   const kept = new Map(); // lời báo và mã QR của các bản vừa lưu
   let list = [], set = { voice: 1, music: 1, lag: 0.12 };
   function details(r) {
-    const note = el('p', { className: 'muted', textContent: kept.get(r.id)?.text || (r.saved ? tr`Đã lưu: ${r.saved}` : '') }), qr = el('div', { className: 'qr' });
+    const note = el('p', { className: 'muted', textContent: kept.get(r.id)?.text || (r.saved ? tr`Đã lưu: ${r.saved}` : r.renamed ? tr('Đã đổi tên người hát. Bấm "Lưu file" để file mang tên mới.') : '') }), qr = el('div', { className: 'qr' });
     if (kept.get(r.id)?.link) drawQr(qr, kept.get(r.id).link);
     const button = el('button', { textContent: tr('Nghe'), onclick: async () => {
       if (playing) { sound.pos = where(); pause(); button.textContent = tr('Nghe'); return; }
@@ -105,11 +105,13 @@ export function createRecordings(box, { drawQr, busy }) {
   }
   function draw(force) {
     const k = JSON.stringify([list, open]);
-    if (k === key && !force) return;
+    if (k === key && !force || box.querySelector('.who:focus')) return; // đang gõ tên thì khoan vẽ lại
     key = k;
     box.replaceChildren(...list.map((r) => {
+      const who = el('input', { className: 'who', type: 'text', value: r.by || '', maxLength: 60, placeholder: tr('Tên người hát'), ariaLabel: tr`Tên người hát bản thu ${r.title}`, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }, onchange: (e) => { const v = e.target.value; kept.delete(r.id); setTimeout(() => kara.recordName(r.id, v)); }, onblur: () => setTimeout(draw) });
+      who.setAttribute('list', 'names');
       const head = el('div', { className: 'line' },
-        el('button', { className: 'text', ariaExpanded: open === r.id, onclick: () => { pause(); open = open === r.id ? null : r.id; draw(); } }, el('b', { textContent: r.title, title: r.title }), el('span', { className: 'muted', textContent: [r.by, r.time, fmt(r.seconds), r.score != null && tr`${r.score} điểm`, r.saved && tr('đã lưu')].filter(Boolean).join(' · ') })),
+        el('button', { className: 'text', ariaExpanded: open === r.id, onclick: () => { pause(); open = open === r.id ? null : r.id; draw(); } }, el('b', { textContent: r.title, title: r.title }), el('span', { className: 'muted', textContent: [r.time, fmt(r.seconds), r.score != null && tr`${r.score} điểm`, r.saved && tr('đã lưu')].filter(Boolean).join(' · ') })), who,
         el('button', { title: tr('Xóa bản thu'), ariaLabel: tr`Xóa bản thu ${r.title}`, onclick: () => { if (sound?.id === r.id) { pause(); sound = null; } kara.recordRemove(r.id); } }, icon('x')));
       return el('li', {}, head, ...(open === r.id ? [details(r)] : []));
     }));

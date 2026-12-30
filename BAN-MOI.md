@@ -2,6 +2,16 @@
 
 Mỗi mục là phần giới thiệu của một bản trên trang phát hành. Muốn ra bản mới: thêm một mục ở trên cùng, đổi `version` trong `package.json` cho khớp rồi đưa lên nhánh `main`. GitHub tự chạy thử, đóng gói và đăng bộ cài.
 
+## 1.5.0
+
+- **Tìm bằng giọng nói:** thanh tìm trên máy tính và trên điện thoại có thêm nút micro. Bấm, nói tên bài hoặc ca sĩ, nói xong là phần mềm tự tìm. Nghe được tiếng Việt và tiếng Anh. Lần đầu dùng, máy tính tải bộ nhận giọng nói khoảng 104 MB, hoặc 220 MB nếu chưa từng dùng tính năng tắt giọng ca sĩ. Giọng nói được đổi thành chữ ngay trên máy tính của bạn, không gửi ra ngoài và không lưu lại.
+- Trên điện thoại, lần đầu bấm micro sẽ có cảnh báo của trình duyệt, vì khóa bảo mật do chính máy tính của bạn tạo ra. Trang chỉ sẵn cần bấm vào đâu để đi tiếp.
+- **Xem thêm kết quả tìm kiếm:** cuối danh sách có **Trang sau** và **Trang trước**, trên cả máy tính và điện thoại.
+- **Buổi mới:** thẻ **Điểm** có nút bắt đầu buổi mới, và nút **Xóa hết điểm** có hỏi lại. Nghỉ hát quá 6 tiếng thì phần mềm tự sang buổi mới.
+- **Tên người hát:** ô ghi tên nằm ngay cạnh thanh tìm. Bản thu sửa được tên, và đổi tên ở bảng điểm thì bản thu của lượt hát đó đổi theo, ngược lại cũng vậy.
+- **Video nền trên TV 4K:** video của màn hình chờ được giữ ở Full HD rồi phóng to cho kín màn hình, nhẹ hơn cho máy.
+- **Riêng tư:** thư viện ONNX Runtime của Microsoft, dùng để tách giọng ca sĩ, mặc định tự gửi số liệu sử dụng về Microsoft. Từ bản này KaraPC tắt hẳn phần đó. Các bản trước chưa tắt.
+
 ## 1.4.0
 
 - **Tách lời xong mới hát:** bài có ca sĩ mà bạn muốn tắt giọng thì phần mềm đợi tách xong cả bài rồi mới phát. Trong lúc đợi, màn hình chiếu hiện "Đang tách lời, vui lòng chờ" kèm phần trăm và thời gian còn lại. Không muốn đợi thì bấm **Hát luôn, không tách**.

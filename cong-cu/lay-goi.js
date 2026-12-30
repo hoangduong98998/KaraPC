@@ -6,7 +6,7 @@ const PACKS = {
   icons: ['https://registry.npmjs.org/lucide-static/-/lucide-static-1.96.0.tgz', '55faf332b704730797ac13af8158324f35ac6e700076f9850c537d342a21ee58'],
   font: ['https://registry.npmjs.org/@fontsource/be-vietnam-pro/-/be-vietnam-pro-6.0.1.tgz', '68d2f1ca246e3ff487dee87232aeff3ba342854763c9d6149d284056c85146b4'],
 };
-const ICONS = 'search x plus check star history folder-open list-music trophy swords mic hand smartphone settings play pause rotate-ccw skip-forward minus volume-2 monitor monitor-up maximize-2 minimize-2 arrow-up arrow-down arrow-up-left party-popper sparkles megaphone ellipsis-vertical house user-round music trash-2 qr-code heart chevron-left mic-off drum bell image download list-checks list-plus lock folder file-video pencil repeat-2 save archive-restore lightbulb refresh-cw info wind frown balloon bug copy file-text'.split(' ');
+const ICONS = 'search x plus check star history folder-open list-music trophy swords mic hand smartphone settings play pause rotate-ccw skip-forward minus volume-2 monitor monitor-up maximize-2 minimize-2 arrow-up arrow-down arrow-up-left party-popper sparkles megaphone ellipsis-vertical house user-round music trash-2 qr-code heart chevron-left chevron-right mic-off drum bell image download list-checks list-plus lock folder file-video pencil repeat-2 save archive-restore lightbulb refresh-cw info wind frown balloon bug copy file-text'.split(' ');
 const WEIGHTS = [400, 600, 800];
 
 (async () => {

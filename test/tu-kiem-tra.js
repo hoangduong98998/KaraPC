@@ -24,6 +24,8 @@ async function run(k) {
   if (process.argv.includes('--selftest-3')) return require('./tu-kiem-tra-3')(k);
   if (process.argv.includes('--selftest-4')) return require('./tu-kiem-tra-4')(k);
   if (process.argv.includes('--selftest-5')) return require('./tu-kiem-tra-5')(k);
+  if (process.argv.includes('--selftest-7')) return require('./tu-kiem-tra-7')(k);
+  if (process.argv.includes('--selftest-8')) return require('./tu-kiem-tra-8')(k);
   if (process.argv.includes('--selftest-6')) return require('./tu-kiem-tra-6')(k);
   const { state, results, queue, stage, control, downloader, search, act, setMode, official, status, wait } = k;
   const t = results.tests, until = async (fn, ms) => { const from = Date.now(); while (Date.now() - from < ms) { if (await fn()) return +((Date.now() - from) / 1000).toFixed(1) || 0.1; await wait(50); } return false; };
@@ -261,6 +263,7 @@ async function run(k) {
   return t.ok;
 }
 
-module.exports = { run, offline: false, fakeResolve: fake ? fakeResolve : undefined, fakeSearch: fake ? async () => SONGS : GIA ? async () => GIA : undefined,
+const paged = (find) => Object.assign(find, { page: async (q, kind, n = 0) => ({ songs: n ? [{ id: 'PPPPPPPPPP' + n, title: `Bài ở trang ${n + 1}`, channel: 'Kênh', duration: 200, views: 0 }] : await find(q), more: n < 2, page: n }) }); // tìm giả có ba trang
+module.exports = { run, offline: false, fakeResolve: fake ? fakeResolve : undefined, fakeSearch: fake ? paged(async () => SONGS) : GIA ? paged(async () => GIA) : undefined,
   fakeTools: GIA && ((tools) => { tools.yt = async (args) => { const s = GIA.find((x) => args.at(-1).endsWith(x.id)), to = args[args.indexOf('-o') + 1]; if (s) fs.copyFileSync(s.file, to.replace('%(ext)s', path.extname(s.file).slice(1))); return ''; }; }),
   fakeSuggest: fake ? async (q) => (q ? ['diễm xưa', 'diễm xưa khánh ly'] : []) : undefined };

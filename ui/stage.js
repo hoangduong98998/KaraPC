@@ -41,6 +41,10 @@ function loadApi() {
   return apiReady;
 }
 
+// Trình phát YouTube tự chọn độ nét theo cỡ khung. Trên màn hình 4K nó phát bản 2160p nên bị giật, vì vậy khung được dựng ở cỡ Full HD rồi phóng to cho kín màn hình.
+let widest = 1920;
+function fitYouTube() { document.documentElement.style.setProperty('--k', Math.max(1, (innerWidth * devicePixelRatio) / widest).toFixed(4)); }
+addEventListener('resize', fitYouTube); fitYouTube();
 const wall = createWall($('wall'), loadApi, (w) => kara.sendStatus({ turn, wall: w }));
 const YT_ERRORS = {
   2: tr('Mã video không hợp lệ.'), 5: tr('Trình phát gặp lỗi với video này.'), 100: tr('Video đã bị xóa hoặc để riêng tư.'),
@@ -194,7 +198,7 @@ async function setKey(value) {
   if (key !== 0) report({ pitch: { ok: true, semitones: key, latencyMs: Math.round((await stretch.latency()) * 1000) } });
 }
 
-window.__test = { sound: () => ({ rate: video.playbackRate, beatRate: beat.playbackRate, trim, lag: delay?.delayTime.value ?? 0, speaker, sink: video.sinkId, audioSink: audio?.sinkId ?? null, volume: video.volume }), nodes: () => ({ audio, stretch, direct }), effects: () => effects.test(), lane: () => lane.test(), wall: () => wall.test(), singer: () => ({ off: singer.currentTime - beat.currentTime, playing: !singer.paused, volume: singer.volume, level: voiceLevel }), beat: () => ({ on: swapped, flips, off: beat.currentTime - video.currentTime, volume: beat.volume, video: video.volume, rate: video.playbackRate }) }; // dùng cho tự kiểm tra
+window.__test = { sound: () => ({ rate: video.playbackRate, beatRate: beat.playbackRate, trim, lag: delay?.delayTime.value ?? 0, speaker, sink: video.sinkId, audioSink: audio?.sinkId ?? null, volume: video.volume }), nodes: () => ({ audio, stretch, direct }), effects: () => effects.test(), lane: () => lane.test(), wall: () => wall.test(), widest: (x) => { widest = x; fitYouTube(); }, singer: () => ({ off: singer.currentTime - beat.currentTime, playing: !singer.paused, volume: singer.volume, level: voiceLevel }), beat: () => ({ on: swapped, flips, off: beat.currentTime - video.currentTime, volume: beat.volume, video: video.volume, rate: video.playbackRate }) }; // dùng cho tự kiểm tra
 
 // ---------- Hiệu ứng, emoji và lời nhắn ----------
 const effects = createEffects($('fx'));

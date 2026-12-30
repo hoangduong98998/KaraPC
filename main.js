@@ -17,6 +17,8 @@ const { createSounds } = require('./lib/sounds');
 const { analyze, RATE } = require('./lib/harmony');
 const { createSplitter } = require('./lib/split');
 const { createPartner } = require('./lib/partner');
+const { createHearing } = require('./lib/hear');
+const { certificateFor } = require('./lib/certificate');
 const { isBacking, isSinger } = require('./lib/titles');
 const { createRecordings } = require('./lib/record');
 const { createDuel } = require('./lib/duel');
@@ -36,7 +38,7 @@ const APP_REFERER = 'https://com.karapc.desktop/';
 const APP_ID = 'com.karapc.desktop';
 const LOGO = path.join(__dirname, 'ui', 'logo.ico');
 const WALL = 'VpGp3TE4Lck'; // video nền màn hình chờ
-const HOURS_12 = 12 * 60 * 60 * 1000;
+const HOURS_12 = 12 * 60 * 60 * 1000, REST = 6 * 60 * 60 * 1000; // REST: nghỉ hát lâu hơn chừng này thì sang buổi mới
 const NEXT_CARD = 4000; // thời gian hiện thẻ "Bài tiếp theo" để chuyền micro
 const SCORE_CARD = 9000; // thời gian hiện điểm trước khi sang bài kế tiếp
 const CHECK = 25000; // hết bài mà bản đối chứng chưa xong thì đợi thêm chừng này
@@ -63,7 +65,7 @@ const UPDATE_FROM = (process.env.KARA_APPDATA && process.env.KARA_CAP_NHAT) || '
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
 
-let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater;
+let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, hearing, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater;
 let turn = 0; // tăng mỗi lần đổi bài, để kết quả của bài cũ đến muộn không chen vào
 let nextTimer = null;
 let leaving = false; // Windows đang tắt máy hoặc đăng xuất: không cài lúc này, kẻo bị ngắt giữa chừng
@@ -83,7 +85,7 @@ let home = null; // chỗ cũ của cửa sổ điều khiển khi phải như�
 let status = { state: 'idle', time: 0, duration: 0 };
 const state = {
   mode: 'single', displays: [], stageDisplay: null, stageTarget: null, now: null, message: '', download: null,
-  videos: { count: 0, bytes: 0, last: 0 }, key: 0, rate: 100, voice: null, folder: { path: '', count: 0, busy: false, missing: false }, lists: [], version: app.getVersion(), setup: '', recordings: [], duel: null, volume: 100, round: 0, options: {}, board: [], names: [], sounds: [], about, look: { theme: 'toi', nen: 'den' }, update: { step: '', version: '', percent: 0 }, store: { path: '', own: false, missing: false, moving: null }, phone: { url: '', addresses: [], port: 0, count: 0, showQr: false },
+  videos: { count: 0, bytes: 0, last: 0 }, key: 0, rate: 100, voice: null, folder: { path: '', count: 0, busy: false, missing: false }, lists: [], version: app.getVersion(), setup: '', recordings: [], duel: null, volume: 100, round: 0, options: {}, board: [], names: [], scored: 0, hearing: null, sounds: [], about, look: { theme: 'toi', nen: 'den' }, update: { step: '', version: '', percent: 0 }, store: { path: '', own: false, missing: false, moving: null }, phone: { url: '', addresses: [], port: 0, secure: 0, count: 0, showQr: false },
 };
 const queue = createQueue({ onChange: () => { pushState(); sendInfo(); } });
 const duel = createDuel({ onChange: () => { pushState({ duel: duel.view() }); toStage({ name: 'duel', duel: duel.view() }); } });
@@ -136,7 +138,7 @@ function sendInfo() {
 }
 function phoneSnapshot() {
   return {
-    now: state.now && { title: state.now.title, by: state.now.by, full: state.now.full }, guest: !!settings.guest, lists: state.lists, folder: state.folder.count, look: state.look, lang: getLang(), rate: state.rate, playing: ['playing', 'buffering'].includes(status.state),
+    now: state.now && { title: state.now.title, by: state.now.by, full: state.now.full }, guest: !!settings.guest, lists: state.lists, secure: state.phone.secure, folder: state.folder.count, look: state.look, lang: getLang(), rate: state.rate, playing: ['playing', 'buffering'].includes(status.state),
     opening: !!state.download, waiting: held?.kind || '', time: Math.floor(status.time), duration: Math.floor(status.duration), key: state.key, volume: state.volume, queue: queueView(),
     duel: state.duel && { names: state.duel.names, votes: state.duel.votes }, board: state.board.slice(0, 5), sounds: state.sounds.map(({ name, label }) => ({ name, label })), visual: canDraw(),
   };
@@ -288,7 +290,7 @@ const lowDisk = () => { const disk = fs.statfsSync(state.store.path || app.getPa
 function readDisplays() {
   const primary = screen.getPrimaryDisplay().id;
   return screen.getAllDisplays().map((d) => ({
-    id: d.id, primary: d.id === primary, internal: d.internal, label: d.label || '', width: d.size.width, height: d.size.height, scale: d.scaleFactor,
+    id: d.id, primary: d.id === primary, internal: d.internal, label: d.label || '', width: d.size.width, height: d.size.height, scale: d.scaleFactor, hz: Math.round(d.displayFrequency || 0),
   }));
 }
 function displayState() {
@@ -433,7 +435,7 @@ function load(item, song, extra = {}, again = false) {
   now.noVoice = !!(song.noVoice || item.voice);
   owed = item.type === 'file' && !item.notes && wantsGuide(song) && !partner.cached(library.keyOf(song), 'not') ? turn : 0;
   const patch = { now, key: 0, ...(!again && { rate: 100 }), voice: item.voice ? settings.voiceLevel : null, download: null, message: '', ...extra };
-  if (again) pushState(patch); else { library.sung(song); if (louds.has(library.keyOf(song))) library.setLoudness(song, louds.get(library.keyOf(song))); if (item.type === 'file') shelf.touch(library.keyOf(song)); newRound({ ...patch, videos: shelf.summary() }); }
+  if (again) pushState(patch); else { turnSession(); library.sung(song); if (louds.has(library.keyOf(song))) library.setLoudness(song, louds.get(library.keyOf(song))); if (item.type === 'file') shelf.touch(library.keyOf(song)); newRound({ ...patch, videos: shelf.summary() }); }
   sendInfo();
   hearMusic(song);
   if (item.type === 'file' && !item.voice && canSplit(song) && hasSinger(song)) splitter.warm();
@@ -516,14 +518,14 @@ function finishScore() {
   if (counts) {
     const names = duel.names();
     if (r.sides) {
-      for (const i of [0, 1]) if (r.sides[i] !== null) library.addScore({ title: song.title, by: names[i], score: r.sides[i], level: settings.level }, settings.sessionAt);
+      for (const i of [0, 1]) if (r.sides[i] !== null) library.addScore({ title: song.title, by: names[i], score: r.sides[i], level: settings.level, take: recordings.active() }, settings.sessionAt);
       duel.add(r.sides.map((p) => p ?? 0));
       pushBoard();
       return { final: duel.finish() };
     }
     song.by = names[duel.side()];
   }
-  const place = library.addScore({ title: song.title, by: song.by, score: r.score, level: settings.level }, settings.sessionAt);
+  const place = library.addScore({ title: song.title, by: song.by, score: r.score, level: settings.level, take: recordings.active() }, settings.sessionAt);
   results.tests.score = { ...r, ...place };
   log('điểm', { ...r, ...place, level: settings.level });
   pushBoard();
@@ -532,7 +534,13 @@ function finishScore() {
   if (counts) duel.add([r.score]);
   return { ...r, ...place, title: song.title, by: song.by, celebrate: settings.autoFx, final: duel.done() ? duel.finish() : null };
 }
-const pushBoard = () => pushState({ board: library.board(settings.sessionAt), names: library.names() });
+const pushBoard = () => pushState({ board: library.board(settings.sessionAt), names: library.names(), scored: library.countScores() });
+// Nghỉ hát quá lâu thì bảng "Buổi này" bắt đầu lại từ đầu. Điểm cũ vẫn còn trong hai bảng kia.
+function turnSession() {
+  const at = library.sessionStart(settings.sessionAt, REST);
+  if (at === settings.sessionAt) return;
+  log('sang buổi mới', { from: new Date(at).toISOString() }); saveSettings({ sessionAt: at }); pushBoard();
+}
 
 function stopCurrent() {
   if (held?.kind === 'score') finishScore(); // đang đợi chấm mà vào bài khác: ghi điểm tính tới lúc này
@@ -762,10 +770,10 @@ async function titleOf(id) {
 }
 
 // Tìm theo tên, hoặc theo link YouTube chia sẻ từ điện thoại. Kèm dấu yêu thích.
-async function phoneSearch(text, kind = settings.findKind) {
+async function findSongs(text, kind = settings.findKind, page = 0) {
   const item = /[./]/.test(text) ? parseLink(text) : null;
-  const songs = item?.type === 'youtube' ? [{ id: item.id, duration: 0, channel: '', ...await titleOf(item.id) }] : await search(text, kind);
-  return songs.map((s) => ({ ...s, favorite: library.isFavorite({ type: 'youtube', id: s.id }) }));
+  const r = item?.type === 'youtube' ? { songs: [{ id: item.id, duration: 0, channel: '', ...await titleOf(item.id) }] } : await search.page(text, kind, page);
+  return { ...r, songs: r.songs.map((s) => ({ ...s, favorite: library.isFavorite({ type: 'youtube', id: s.id }) })) };
 }
 
 // ---------- Lệnh chung cho bảng điều khiển và điện thoại ----------
@@ -960,11 +968,31 @@ async function moveStore(to) {
 }
 
 // ---------- Điện thoại ----------
+let hearError = '';
+// Đoạn ghi âm từ điện thoại (WebM hoặc MP4). Chưa có bộ nhận giọng nói thì tải, và báo điện thoại đợi.
+async function hearPhone(data) {
+  if (!data.length) { if (hearing.ready()) hearing.warm().catch(() => {}); return {}; } // vừa bấm micro: mở sẵn mô hình trong lúc người ta nói
+  if (hearError) { const message = hearError; hearError = ''; throw new Error(message); }
+  if (!hearing.ready()) { hearing.warm().catch((e) => { hearError = e.message; }); return { load: hearing.load() }; }
+  await tools.ensure();
+  const file = path.join(app.getPath('temp'), `karapc-noi-${crypto.randomUUID()}`);
+  try { await fs.promises.writeFile(file, data); return await hearing.hear(await tools.pcm(file, 16000)); } finally { fs.rm(file, { force: true }, () => {}); }
+}
+// Khóa https cho nút micro trên điện thoại. Máy vào mạng khác thì khóa có thêm địa chỉ mới.
+let locked = null, lockBook = null;
+function lockPhone(addresses) {
+  lockBook ??= openStore(path.join(app.getPath('userData'), 'khoa-dien-thoai.json'));
+  const old = locked || lockBook.value, next = certificateFor(old, addresses.map((a) => a.address));
+  if (next !== old) lockBook.save(next);
+  if (next !== locked && locked) remote.setCertificate(next);
+  return (locked = next);
+}
 async function phoneState() {
   const addresses = (await lanAddresses()).map(({ name, address }) => ({ name, address }));
   const pick = addresses.find((a) => a.address === settings.address) || addresses[0];
-  const { port, count } = state.phone;
-  state.phone = { port, count, addresses, address: pick?.address || '', url: pick && port ? `http://${pick.address}:${port}/#${settings.token}` : '', showQr: !!settings.showQr };
+  const { port, secure, count } = state.phone;
+  if (secure) lockPhone(addresses);
+  state.phone = { port, secure, count, addresses, address: pick?.address || '', url: pick && port ? `http://${pick.address}:${port}/#${settings.token}` : '', showQr: !!settings.showQr };
   toStage({ name: 'qr', url: state.phone.url, show: state.phone.showQr });
   pushState();
 }
@@ -980,17 +1008,24 @@ function registerIpc() {
 
   // Ô tìm nhận cả tên bài lẫn link.
   handle('suggest', async (text) => ({ list: await suggest(text) }));
-  handle('find', async (text, kind) => {
+  handle('find', async (text, kind, page) => {
     const item = /[./]/.test(text) ? parseLink(text) : { type: 'tên bài' };
-    if (item.type === 'youtube') return { songs: await phoneSearch(text) };
+    if (item.type === 'youtube') return findSongs(text);
     if (item.type === 'web') { const { url: _url, ...song } = await downloader.look(item.url); return { songs: [song] }; }
     if (item.type === 'file') {
       addSong({ type: 'file', url: item.url, title: decodeURIComponent(item.url.split('/').pop().split('?')[0]) });
       return { songs: [], added: true };
     }
     if (/^https?:\/\//i.test(String(text).trim())) return { error: item.message };
-    return { songs: await phoneSearch(text, kind) };
+    return findSongs(text, kind, page);
   });
+  // Tìm bằng giọng nói. Không gửi kèm tiếng: chuẩn bị sẵn bộ nhận giọng nói, chưa có thì tải.
+  handle('hear', async (pcm) => {
+    if (pcm === undefined) { await hearing.warm(); return { ready: true }; }
+    if (!(pcm instanceof Int16Array) || pcm.length > 16000 * 20) throw new Error(tr('Lệnh không hợp lệ.'));
+    return hearing.hear(pcm);
+  });
+  handle('hear-ready', () => ({ ready: hearing.ready() }));
   handle('library', async ({ kind, text, all, fresh }) => ({ songs: await openList(kind, text, { all, fresh }) }));
   handle('lists-of', (pick) => { const on = library.inLists(chosen(pick)); return { lists: library.lists().map((l) => ({ ...l, on: on.includes(l.id) })) }; });
   handle('top', (kind) => ({ rows: library.top(kind === 'bai' ? 'bai' : 'nguoi') }));
@@ -1039,7 +1074,10 @@ function registerIpc() {
     if (next.lang) setTimeout(() => speak(next.lang), 0);
     if (o.keepHours !== undefined || o.roomGB !== undefined) return tidyVideos();
   });
-  handle('score-name', (n, by) => { library.nameScore(+n, by); pushBoard(); });
+  handle('score-name', (n, by) => { const both = library.nameScore(+n, by); if (both) recordings.name(both.take, both.names.join(tr(' và '))); pushBoard(); });
+  handle('scores-clear', () => { late.clear(); const count = library.clearScores(); pushBoard(); return { count }; });
+  // Bấm nhầm thì quay lại được buổi trước: at là lúc bắt đầu của buổi đó.
+  handle('session-new', (at) => { const was = settings.sessionAt; saveSettings({ sessionAt: Number.isFinite(at) ? clamp(at, 0, Date.now()) : Date.now() }); pushBoard(); return { was }; });
   handle('score-remove', (n) => { library.removeScore(+n); pushBoard(); });
   handle('duel', (o) => { if (o?.stop) duel.stop(); else if (o?.swap) duel.swap(); else { if (!settings.scoring) throw new Error(tr('Bật chấm điểm trong thẻ Điểm rồi mới thi được.')); duel.start(o || {}); learnAhead(); } });
   handle('record-begin', ({ round, rate }) => {
@@ -1055,6 +1093,7 @@ function registerIpc() {
     saveSettings({ mix });
     return { name, link: state.phone.address && state.phone.port ? `http://${state.phone.address}:${state.phone.port}/thu/${code}` : '' };
   });
+  handle('record-name', (id, by) => { recordings.name(String(id), by); library.nameTake(String(id), by); pushBoard(); });
   handle('record-remove', (id) => recordings.remove(id));
   handle('record-folder', () => { fs.mkdirSync(recordings.folder, { recursive: true }); return shell.openPath(recordings.folder).then(() => {}); });
   handle('sound-folder', () => shell.openPath(sounds.folder).then(() => {}));
@@ -1208,7 +1247,7 @@ app.whenReady().then(async () => {
   // Mã QR đổi sau mỗi buổi, nhưng giữ nguyên khi chỉ mở lại phần mềm giữa buổi.
   const same = settings.token && Date.now() - settings.tokenAt < HOURS_12;
   if (settings.liveScore === undefined && settings.scoring === false) settings.scoring = true; // bản cũ chỉ có một nút cho cả hai việc: tắt nó là không muốn thấy điểm lúc đang hát
-  saveSettings({ scoring: true, liveScore: false, level: 'de', autoFx: true, fxVolume: 80, lane: true, autoSplit: false, autoGuide: true, voiceLevel: 0, record: false, mix: null, findKind: 'karaoke', wall: WALL, keepHours: 24, roomGB: 20, folder: '', store: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', back: 'den', light: 'giay', guest: false, pin: '', autoUpdate: true, autoExtend: true, ...settings, tokenAt: Date.now(), ...(same ? {} : { token: newToken() }), sessionAt: (same && settings.sessionAt) || Date.now(), ...(SELFTEST || settings.keepFrom ? {} : { keepFrom: Date.now() }) }); // keepFrom: lần đầu mở bản có cài đặt thời gian giữ, để các bài tải từ trước không mất ngay khi bạn chưa kịp chọn
+  saveSettings({ scoring: true, liveScore: false, level: 'de', autoFx: true, fxVolume: 80, lane: true, autoSplit: false, autoGuide: true, voiceLevel: 0, record: false, mix: null, findKind: 'karaoke', wall: WALL, keepHours: 24, roomGB: 20, folder: '', store: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', back: 'den', light: 'giay', guest: false, pin: '', autoUpdate: true, autoExtend: true, ...settings, tokenAt: Date.now(), ...(same ? {} : { token: newToken() }), sessionAt: settings.sessionAt || Date.now(), ...(SELFTEST || settings.keepFrom ? {} : { keepFrom: Date.now() }) }); // keepFrom: lần đầu mở bản có cài đặt thời gian giữ, để các bài tải từ trước không mất ngay khi bạn chưa kịp chọn
   if (SELFTEST) { kept = { ...settings }; Object.assign(settings, { scoring: true, liveScore: true, level: 'vua', autoFx: true, lane: true, autoSplit: false, record: false, mix: null, folder: '', fair: false, even: true, lag: 0, speaker: '', ticker: '', mood: '', theme: 'toi', guest: false, pin: '' }); }
 
   server = createServer(__dirname);
@@ -1228,10 +1267,12 @@ app.whenReady().then(async () => {
   test?.fakeTools?.(tools);
   search = test?.fakeSearch || createSearch({ tools });
   suggest = test?.fakeSuggest || createSuggest();
+  hearing = createHearing({ tools, onChange: (load) => pushState({ hearing: load }), onLog: log });
   advise = test?.fakeAdvise || createAdvice({ tools, search });
   const book = path.join(dir, test ? 'thu-vien-kiem-tra.json' : 'thu-vien.json'); // tự kiểm tra không đụng vào danh sách bài của bạn
   if (test) for (const f of [book, book + '.cu']) fs.rmSync(f, { force: true });
   library = createLibrary({ file: book, onError: (e) => log('không lưu được danh sách bài', { message: e.message }) });
+  if (!test) saveSettings({ sessionAt: library.sessionStart(settings.sessionAt, REST) });
   Object.assign(state.store, findStore());
   openStores(state.store.path, { test, onProgress });
   recordings = createRecordings({ dir, folder: path.join(app.getPath('music'), 'KaraPC'), tools, onChange: () => pushState({ recordings: recordings.list() }), onLog: log });
@@ -1239,7 +1280,7 @@ app.whenReady().then(async () => {
   folder = createFolder({ onChange: () => pushState({ folder: folder.view() }), onLog: log });
   sounds = createSounds({ folder: path.join(dir, 'tieng-co-vu'), server, onChange: () => pushState({ sounds: sounds.list() }) });
   tidyVideos();
-  setInterval(() => { if (state.store.moving === null) tidyVideos(); recordings.sweep(); }, 5 * 60 * 1000);
+  setInterval(() => { if (state.store.moving === null) tidyVideos(); recordings.sweep(); if (!state.now) turnSession(); }, 5 * 60 * 1000);
   updater = createUpdater({ dir: path.join(dir, 'cap-nhat'), latest: (o) => latest({ ...o, from: UPDATE_FROM }), canInstall: app.isPackaged && process.platform === 'win32', busy: () => status.state === 'playing' || !!state.download || queue.list().length > 0, onChange: (update) => pushState({ update }), onLog: log });
   updater.tidy();
   // Chuẩn bị công cụ ngay khi mở phần mềm để bài đầu tiên không phải chờ.
@@ -1279,7 +1320,7 @@ app.whenReady().then(async () => {
   const fit = () => { const [width, height] = win.getContentSize(); control.setBounds({ x: 0, y: 0, width, height }); };
   win.on('resize', fit);
   for (const name of ['query-session-end', 'session-end']) win.on(name, () => { leaving = true; });
-  win.on('closed', () => { splitter.stopAll(); converter.stopAll(); if (!leaving && (settings.autoUpdate || comeBack)) updater.install({ reopen: comeBack }); app.exit(process.exitCode || 0); });
+  win.on('closed', () => { hearing.stop(); splitter.stopAll(); converter.stopAll(); if (!leaving && (settings.autoUpdate || comeBack)) updater.install({ reopen: comeBack }); app.exit(process.exitCode || 0); });
   fit();
   placeStage();
   if (!test && settings.autoExtend && displayState().stageTarget) setMode('extend', 'mở phần mềm').catch((e) => log('chưa chiếu được ra màn hình ngoài', { message: e.message })); // có màn hình ngoài thì chiếu luôn
@@ -1293,12 +1334,14 @@ app.whenReady().then(async () => {
 
   await openPages();
 
-  remote = createRemote({ root: __dirname, token: settings.token, pin: settings.pin, guestMode: () => !!settings.guest, snapshot: phoneSnapshot, act, search: (q, kind) => phoneSearch(q, KINDS.includes(kind) ? kind : undefined), suggest: (q) => suggest(q), library: (kind, text) => openList(kind, text), shared: (code) => recordings.shared(code),
+  remote = createRemote({ root: __dirname, token: settings.token, pin: settings.pin, guestMode: () => !!settings.guest, snapshot: phoneSnapshot, act, search: (q, kind, page) => findSongs(q, KINDS.includes(kind) ? kind : undefined, page), hear: hearPhone, suggest: (q) => suggest(q), library: (kind, text) => openList(kind, text), shared: (code) => recordings.shared(code),
     onPhones: (count) => { state.phone.count = count; pushState(); } });
   try { state.phone.port = await remote.listen(47822); } catch (e) { log('không mở được cổng cho điện thoại', { message: e.message }); }
+  try { state.phone.secure = await remote.listenSecure(47823, lockPhone(await lanAddresses())); } catch (e) { log('không mở được cổng micro cho điện thoại', { message: e.message }); }
   await showAll();
   setInterval(phoneState, 60 * 1000); // Wi-Fi đổi địa chỉ thì mã QR cũng đổi theo
   log('khởi động', { displays: state.displays });
+  setTimeout(() => { const from = Date.now(); if (hearing.ready()) hearing.early().then(() => log('mở sẵn bộ nhận giọng nói', { ms: Date.now() - from }), (e) => log('chưa mở sẵn được bộ nhận giọng nói', { message: e.message })); }, 2000);
   if (test) {
     const before = new Set(shelf.list().map((x) => x.key));
     // Xong thì xóa các bài do tự kiểm tra tải về, để mục Đã tải chỉ có bài của bạn.

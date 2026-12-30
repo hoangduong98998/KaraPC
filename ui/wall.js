@@ -30,6 +30,6 @@ export function createWall(box, loadApi, tell = () => {}) {
   return {
     set(next) { if (next === id) return; drop(); id = next; follow(); },
     show(on) { if (on === wanted) return; wanted = on; follow(); },
-    test: () => ({ id, wanted, ready, shown: box.classList.contains('on'), state: player?.getPlayerState?.() ?? null, time: player?.getCurrentTime?.() ?? 0, muted: player?.isMuted?.() ?? null }),
+    test: () => ({ id, wanted, ready, shown: box.classList.contains('on'), state: player?.getPlayerState?.() ?? null, time: player?.getCurrentTime?.() ?? 0, muted: player?.isMuted?.() ?? null, quality: player?.getPlaybackQuality?.() ?? null, levels: player?.getAvailableQualityLevels?.() ?? [], loaded: player?.getVideoLoadedFraction?.() ?? 0, long: player?.getDuration?.() ?? 0 }),
   };
 }
