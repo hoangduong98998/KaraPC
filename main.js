@@ -1341,7 +1341,7 @@ app.whenReady().then(async () => {
   await showAll();
   setInterval(phoneState, 60 * 1000); // Wi-Fi đổi địa chỉ thì mã QR cũng đổi theo
   log('khởi động', { displays: state.displays });
-  setTimeout(() => hearing.early().catch((e) => log('chưa mở sẵn được bộ nhận giọng nói', { message: e.message })), 5000);
+  setTimeout(() => { const from = Date.now(); if (hearing.ready()) hearing.early().then(() => log('mở sẵn bộ nhận giọng nói', { ms: Date.now() - from }), (e) => log('chưa mở sẵn được bộ nhận giọng nói', { message: e.message })); }, 2000);
   if (test) {
     const before = new Set(shelf.list().map((x) => x.key));
     // Xong thì xóa các bài do tự kiểm tra tải về, để mục Đã tải chỉ có bài của bạn.
