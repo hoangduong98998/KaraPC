@@ -50,3 +50,23 @@ test('file hỏng thì bắt đầu lại, không làm dừng phần mềm', () 
   const f = file(); fs.writeFileSync(f, '{hỏng');
   assert.deepStrictEqual(createLibrary({ file: f }).list('sung'), []);
 });
+
+test('buổi mới: nghỉ hát quá 6 tiếng thì sang buổi khác, tính theo lần hát gần nhất', () => {
+  const H = 3600e3, GAP = 6 * H; let t = 1e12;
+  const lib = createLibrary({ file: file(), now: () => t }), start = t;
+  lib.addScore({ title: 'A', by: 'Lan', score: 80 }); t += 5 * H; lib.sung(yt('AAAAAAAAAAA', 'B')); // hát mà không chấm điểm vẫn tính là đang hát
+  t += 5 * H; assert.strictEqual(lib.sessionStart(start, GAP), start, 'mới nghỉ 5 tiếng');
+  t += 2 * H; assert.strictEqual(lib.sessionStart(start, GAP), t, 'nghỉ 7 tiếng');
+  lib.addScore({ title: 'C', by: 'Minh', score: 90 }); const second = t; t += H;
+  assert.strictEqual(lib.sessionStart(start, GAP), second, 'mở lại phần mềm thì tìm đúng lúc bắt đầu buổi đang dở');
+  assert.deepStrictEqual(lib.board(second).map((s) => s.by), ['Minh']); assert.strictEqual(lib.board(0).length, 2);
+});
+test('xóa hết điểm, và nối tên giữa điểm với bản thu', () => {
+  const f = file(), lib = createLibrary({ file: f });
+  const a = lib.addScore({ title: 'A', by: '', score: 80, take: 'r1' }), b = lib.addScore({ title: 'B', by: 'Lan', score: 70, take: 'r2' }), c = lib.addScore({ title: 'B', by: 'Minh', score: 75, take: 'r2' }), d = lib.addScore({ title: 'C', by: '', score: 60 });
+  assert.deepStrictEqual(lib.nameScore(a.n, 'Hoa'), { take: 'r1', names: ['Hoa'] }); assert.deepStrictEqual(lib.nameScore(b.n, 'Mai'), { take: 'r2', names: ['Mai', 'Minh'] });
+  assert.strictEqual(lib.nameScore(d.n, 'X'), null); assert.strictEqual(lib.nameScore(99, 'X'), null);
+  lib.nameTake('r1', 'Tú'); lib.nameTake('r2', 'Cả hai');
+  const by = () => Object.fromEntries(lib.board(0).map((s) => [s.n, s.by])); assert.deepStrictEqual(by(), { [a.n]: 'Tú', [b.n]: 'Mai', [c.n]: 'Minh', [d.n]: 'X' });
+  assert.strictEqual(lib.countScores(), 4); assert.strictEqual(lib.clearScores(), 4); assert.strictEqual(createLibrary({ file: f }).countScores(), 0);
+});

@@ -51,7 +51,7 @@ test('gợi ý khi gõ: bỏ chữ karaoke, không lặp, nhớ kết quả, lin
 });
 test('điện thoại: cần đúng mã, nhận trạng thái ngay, đổi mã thì ngắt', async () => {
   const token = newToken(), acts = [];
-  const r = createRemote({ root: path.join(__dirname, '..'), token, snapshot: () => ({ queue: [] }), act: (c) => { if (c.name === 'hong') throw new Error('Không có lệnh này.'); acts.push(c); return {}; }, search: async (q) => [q] });
+  const r = createRemote({ root: path.join(__dirname, '..'), token, snapshot: () => ({ queue: [] }), act: (c) => { if (c.name === 'hong') throw new Error('Không có lệnh này.'); acts.push(c); return {}; }, search: async (q) => ({ songs: [q] }) });
   const at = `http://127.0.0.1:${await r.listen(0, '127.0.0.1')}`;
   const post = (p, body, code = token) => fetch(at + p, { method: 'POST', headers: { 'X-Kara': code }, body: typeof body === 'string' ? body : JSON.stringify(body) });
   assert.strictEqual((await fetch(at + '/')).status, 200);

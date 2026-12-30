@@ -10,6 +10,7 @@ ui/nen/trong.webp: nền Trống đồng, đổi màu từ hình "Trống đồn
 Đi kèm bộ cài: Electron 45.8.2 (MIT, https://github.com/electron/electron), xem LICENSE.electron.txt và LICENSES.chromium.html
 Tải khi chạy lần đầu, không nằm trong bộ cài: yt-dlp (mã nguồn Unlicense, bản .exe đóng gói theo GPL 3 trở lên, https://github.com/yt-dlp/yt-dlp), FFmpeg qua ffmpeg-static b6.1.1 (GPL, https://github.com/eugeneware/ffmpeg-static)
 Tải khi tách giọng ca sĩ lần đầu, không nằm trong bộ cài: onnxruntime-node 1.31.1 (MIT, Microsoft, https://github.com/microsoft/onnxruntime), mô hình UVR-MDX-NET-Inst_HQ_3 của Ultimate Vocal Remover và các tác giả mô hình (MIT, https://github.com/Anjok07/ultimatevocalremovergui)
+Tải khi tìm bằng giọng nói lần đầu, không nằm trong bộ cài: hai mô hình Zipformer của dự án k2-fsa, sherpa-onnx-zipformer-vi-int8-2025-04-20 (tiếng Việt) và sherpa-onnx-zipformer-small-en-2023-06-26 (tiếng Anh), giấy phép Apache 2.0, https://github.com/k2-fsa/sherpa-onnx
 ui/vendor/icons.svg: hình nút của Lucide (lucide-static 1.96.0), giấy phép ISC, https://lucide.dev (xem Lucide-LICENSE.txt)
 ui/vendor/chu-*.woff2: chữ Be Vietnam Pro, giấy phép SIL OFL 1.1, https://github.com/bettergui/BeVietnamPro (xem BeVietnamPro-LICENSE.txt)
 

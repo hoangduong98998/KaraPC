@@ -1,5 +1,6 @@
 import { tr, views, lang } from './lang.js';
 import { dress, icon, setIcon } from './icons.js';
+import { createEnding } from './ending.js';
 const $ = (id) => document.getElementById(id);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -8,8 +9,11 @@ const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch { r
 dress();
 
 // Mã phiên nằm sau dấu # nên không bị gửi đi khi mở trang.
-if (location.hash.length > 1) { store.set('ma', location.hash.slice(1)); }
-const code = location.hash.slice(1) || store.get('ma');
+// Vừa bấm micro ở trang http thì sang trang https và mang theo tên, mã máy: #mã&noi=...
+const [given, moved = ''] = location.hash.slice(1).split('&noi=');
+if (moved) { try { for (const [k, v] of Object.entries(JSON.parse(decodeURIComponent(moved)))) store.set(k, String(v)); } catch { /* thiếu thì hỏi lại tên */ } history.replaceState(null, '', `/#${given}`); }
+if (given) { store.set('ma', given); }
+const code = given || store.get('ma');
 let state = null;
 // Mỗi điện thoại có một mã riêng: để chỉ bỏ được một phiếu, và khách chỉ bỏ được bài do mình chọn.
 let who = store.get('may'), voted = null;
@@ -64,30 +68,119 @@ function showSongs(songs, empty) {
 // Hỏi máy tính một danh sách bài. Bỏ kết quả đến muộn khi người dùng đã bấm việc khác.
 async function load(path, body, wait, empty) {
   const mine = ++asked;
-  closeSuggest();
+  closeSuggest(); $('pager').hidden = true;
   $('note').textContent = wait;
   $('results').replaceChildren(); scrollTo(0, 0);
-  try { const { songs } = await call(path, body); if (mine === asked) showSongs(songs, empty); } catch (err) { if (mine === asked) $('note').textContent = tr`Chưa lấy được. ${err.message}`; }
+  try { const r = await call(path, body); if (mine !== asked) return; showSongs(r.songs, empty); if (path === 'search') showPager({ q: body.q, page: 0, more: !!r.more }); } catch (err) { if (mine === asked) $('note').textContent = tr`Chưa lấy được. ${err.message}`; }
 }
+// Kết quả tìm chia thành từng trang, trang sau lấy tiếp từ YouTube khi bấm.
+let paging = null;
+function showPager(p, note = '') {
+  paging = p;
+  $('pager').hidden = !(p.page || p.more);
+  $('prevPage').disabled = !p.page || p.busy; $('nextPage').disabled = !p.more || p.busy;
+  $('pageNote').textContent = note || tr`Trang ${p.page + 1}`;
+}
+async function turnPage(step) {
+  const from = paging, to = from.page + step, mine = ++asked;
+  showPager({ ...from, busy: true }, tr`Đang lấy trang ${to + 1}...`);
+  try {
+    const r = await call('search', { q: from.q, kind, page: to });
+    if (mine !== asked) return;
+    if (!r.songs.length) return showPager({ ...from, more: false }, tr('Hết kết quả'));
+    showSongs(r.songs, ''); scrollTo(0, 0); showPager({ q: from.q, page: r.page, more: r.more });
+  } catch (err) { if (mine === asked) showPager(from, tr`Chưa lấy được. ${err.message}`); }
+}
+$('prevPage').onclick = () => turnPage(-1);
+$('nextPage').onclick = () => turnPage(1);
 function find(q) {
   q = q.trim();
   if (!q) return;
+  $('heard').hidden = true;
   $('query').value = q; $('query').blur();
   list = null; showKinds();
   load('search', { q, kind }, tr('Đang tìm...'), tr('Không thấy bài nào. Thử gõ ngắn hơn hoặc thêm tên ca sĩ.'));
+}
+// Tìm bằng giọng nói. Trình duyệt chỉ mở micro cho trang https, nên lần đầu bấm thì chuyển sang trang https của máy tính. Khóa do máy tính tự tạo nên điện thoại cảnh báo, phải chỉ trước cho người dùng.
+const secureHome = () => `https://${location.hostname}:${state.secure}/`;
+const goSecure = () => { const bag = Object.fromEntries(['ten', 'may', 'chu', 'bai', 'loai', 'nen'].map((k) => [k, store.get(k)]).filter(([, v]) => v)); location.href = `${secureHome()}#${code}&noi=${encodeURIComponent(JSON.stringify(bag))}`; };
+let talk = null; // { stop } khi đang nghe
+$('talk').onclick = async () => {
+  if (talk) return talk.stop();
+  if (window.isSecureContext && navigator.mediaDevices) return listen();
+  if (/Zalo|FBAN|FBAV|Instagram|; wv\)/.test(navigator.userAgent)) return problem(tr('Trang này đang mở trong một ứng dụng khác nên không dùng được micro. Hãy mở bằng Chrome hoặc Safari.'));
+  if (window.isSecureContext || !state?.secure) return problem(tr('Máy tính chưa mở được trang có micro. Hãy dùng micro trên bàn phím điện thoại.'));
+  problem('');
+  // Điện thoại đã cho qua cảnh báo từ trước thì đi thẳng, chưa thì hướng dẫn.
+  const known = await fetch(secureHome() + 'logo.svg', { mode: 'no-cors', signal: AbortSignal.timeout(1500) }).then(() => true, () => false);
+  if (known) return goSecure();
+  $('stepsPhone').textContent = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && !/CriOS/.test(navigator.userAgent) ? tr('Bấm "Hiện chi tiết", rồi "truy cập trang web này", rồi "Truy cập trang web".') : tr('Bấm "Nâng cao", rồi "Tiếp tục truy cập" ở dòng cuối.');
+  $('warn').showModal();
+};
+$('warnGo').onclick = goSecure;
+$('warnNo').onclick = () => $('warn').close();
+// Ghi vài giây rồi gửi cho máy tính. Nói xong thì tự dừng, hoặc bấm micro lần nữa.
+async function listen() {
+  asked++; closeSuggest(); $('heard').hidden = true;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { $('note').textContent = e.name === 'NotAllowedError' ? tr('Điện thoại chưa cho trang này dùng micro. Bấm micro lần nữa rồi chọn Cho phép.') : tr('Không mở được micro của điện thoại.'); return; }
+  const recorder = new MediaRecorder(stream), parts = [], ctx = new AudioContext(), meter = ctx.createAnalyser(), wave = new Float32Array(meter.fftSize), ended = createEnding(); let timer;
+  ctx.createMediaStreamSource(stream).connect(meter); ctx.resume();
+  recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+  $('note').textContent = tr('Đang nghe. Nói tên bài hoặc ca sĩ...'); $('talk').classList.add('on');
+  await new Promise((done) => {
+    talk = { stop: done }; recorder.start();
+    let last = performance.now(); const from = last;
+    timer = setInterval(() => {
+      const now = performance.now(), dt = (now - last) / 1000; last = now;
+      if (ctx.state !== 'running') { if (now - from > 8000) done(); return; } // chưa đo được độ to thì nghe đủ 8 giây hoặc tới khi bấm dừng
+      meter.getFloatTimeDomainData(wave); let sum = 0; for (const x of wave) sum += x * x;
+      if (ended(Math.sqrt(sum / wave.length), dt)) done();
+    }, 80);
+  });
+  clearInterval(timer); talk = null; $('talk').classList.remove('on');
+  await new Promise((ok) => { recorder.onstop = ok; recorder.stop(); });
+  for (const t of stream.getTracks()) t.stop();
+  ctx.close();
+  heard(new Blob(parts, { type: recorder.mimeType }));
+}
+async function heard(sound) {
+  const mine = ++asked;
+  $('note').textContent = tr('Đang đổi giọng nói thành chữ...');
+  for (;;) {
+    let r;
+    try {
+      const res = await fetch('/api/hear', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Kara': code }, body: sound });
+      r = await res.json(); if (!res.ok) throw new Error(r.error);
+    } catch (e) { if (mine === asked) $('note').textContent = tr`Chưa nghe được. ${e.message}`; return; }
+    if (mine !== asked) return;
+    if (r.load === undefined) {
+      if (!r.text) { $('note').textContent = tr('Không nghe rõ. Bấm micro rồi nói gần hơn.'); return; }
+      find(r.text);
+      return doubt(r);
+    }
+    $('note').textContent = tr`Lần đầu dùng: máy tính đang tải bộ nhận giọng nói (${r.load?.mb ?? 104} MB), ${r.load?.percent ?? 0}%`;
+    await new Promise((ok) => setTimeout(ok, 1500));
+  }
+}
+// Nghe nhầm một hai chữ là chuyện thường, nên hỏi YouTube xem câu gần giống mà người ta hay tìm là gì.
+async function doubt({ text, other }) {
+  const mine = asked, [same, second] = await Promise.all([text, other].map(async (q) => (q ? (await call('suggest', { q }).catch(() => ({}))).list || [] : []))), list = [...new Set([...same.filter((x) => x !== text.toLowerCase()).slice(0, 2), ...second.slice(0, 1)])];
+  if (mine !== asked || !list.length) return;
+  $('heard').hidden = false; $('heard').lastElementChild.replaceChildren(...list.map((x) => el('button', { textContent: x, onclick: () => find(x) })));
 }
 $('find').onsubmit = (e) => { e.preventDefault(); find($('query').value); };
 $('kinds').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.kind) { kind = b.dataset.kind; store.set('loai', kind); const was = list; list = null; showKinds(); if ($('query').value.trim()) find($('query').value); else if (was) { asked++; $('note').textContent = ''; $('results').replaceChildren(); } return; }
+  if (b.dataset.kind) { kind = b.dataset.kind; store.set('loai', kind); const was = list; list = null; showKinds(); if ($('query').value.trim()) find($('query').value); else if (was) { asked++; $('note').textContent = ''; $('results').replaceChildren(); $('pager').hidden = true; } return; }
   list = b.dataset.list; showKinds();
   if (list === 'lists') return showLists();
   load('library', { kind: list, text: '' }, list === 'advice' ? tr('Đang tìm bài hợp với các bài vừa hát...') : '', { saved: tr('Chưa có bài nào đã tải.'), sung: tr('Chưa có bài nào đã hát.'), advice: tr('Chưa có gợi ý. Hát vài bài rồi xem lại nhé.'), folder: tr('Chưa có bài nào trong thư mục nhạc.'), favorite: tr('Chưa có bài yêu thích.') }[list]);
 };
 // Danh sách riêng: tạo trên máy tính, chọn bài được trên điện thoại.
 function showLists() {
-  asked++; closeSuggest();
+  asked++; closeSuggest(); $('pager').hidden = true;
   const all = state?.lists || [];
   $('note').textContent = all.length ? '' : tr('Chưa có danh sách nào. Tạo trên máy tính, ở mục Danh sách.');
   $('results').className = 'lists';
@@ -98,7 +191,7 @@ function showLists() {
 
 // Gợi ý khi đang gõ.
 let typing = 0;
-function closeSuggest() { typing++; $('suggest').hidden = true; $('under').hidden = $('results').hidden = false; }
+function closeSuggest() { typing++; $('suggest').hidden = true; $('under').hidden = $('results').hidden = false; if (paging && !list && $('results').children.length) showPager(paging); }
 $('query').oninput = async () => {
   const text = $('query').value.trim(), mine = ++typing;
   if (text.length < 2 || /^https?:/i.test(text)) return closeSuggest();
@@ -108,7 +201,7 @@ $('query').oninput = async () => {
   try { hints = (await call('suggest', { q: text })).list; } catch { return; } // không có gợi ý thì vẫn tìm bình thường
   if (mine !== typing) return;
   if (!hints.length) return closeSuggest();
-  $('suggest').hidden = false; $('under').hidden = $('results').hidden = true;
+  $('suggest').hidden = false; $('under').hidden = $('results').hidden = $('pager').hidden = true;
   $('suggest').replaceChildren(...hints.map((h) => {
     const words = el('span'), same = h.startsWith(text.toLowerCase()) ? text.length : 0;
     words.append(h.slice(0, same), el('b', { textContent: h.slice(same) }));
@@ -217,4 +310,4 @@ function connect() {
     problem(tr('Mã đã đổi hoặc không đúng. Hãy quét lại mã QR trên màn hình.'));
   };
 }
-if (code) connect(); else problem(tr('Hãy quét mã QR trên màn hình để vào đúng buổi hát.'));
+if (code) { connect(); if (moved && window.isSecureContext) listen(); } else problem(tr('Hãy quét mã QR trên màn hình để vào đúng buổi hát.'));

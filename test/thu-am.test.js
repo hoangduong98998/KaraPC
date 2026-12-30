@@ -27,3 +27,13 @@ test('cất bản thu, đo mức giọng, bỏ bản quá ngắn, xóa sau 24 gi
   assert.ok(fs.existsSync(path.join(dir, 'nhac', name)), 'file đã lưu thì giữ');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('đổi tên người hát ở bản thu: lúc đang thu, và sau khi đã lưu thành file', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thu-')), r = createRecordings({ dir, folder: path.join(dir, 'nhac'), tools: { runFfmpeg: async (a) => fs.writeFileSync(a.at(-1), 'x') } }), second = new Int16Array(3 * 8000).fill(900);
+  const id = r.begin({ title: 'Hạ Trắng', by: '', rate: 8000 }); for (let s = 0; s < 20; s++) r.chunk(id, second.buffer);
+  r.name(id, ' Lan  Anh '); r.end(id); r.name(id, 'Lan'); await until(() => r.list().length); assert.equal(r.list()[0].by, 'Lan');
+  const a = await r.mix(id); assert.match(a.name, /^Hạ Trắng - Lan /); r.name(id, 'Lan'); assert.equal(r.list()[0].renamed, false, 'tên không đổi thì thôi');
+  r.name(id, 'Minh'); assert.deepEqual([r.list()[0].by, r.list()[0].renamed, r.list()[0].saved], ['Minh', true, '']);
+  const b = await r.mix(id); assert.match(b.name, /^Hạ Trắng - Minh /); assert.deepEqual(fs.readdirSync(path.join(dir, 'nhac')), [b.name], 'file mang tên cũ được thay'); assert.equal(r.list()[0].saved, b.name);
+  r.name('khong-co', 'X'); fs.rmSync(dir, { recursive: true, force: true });
+});

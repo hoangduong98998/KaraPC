@@ -3,6 +3,7 @@ import { detectPitch, hzToMidi, noteName, rmsDb, summarize } from '/lib/pitch.mj
 import { LEVELS, PARTS, comment, createScorer, toScore } from '/lib/score.mjs';
 import { drawQr } from './qr.js';
 import { createTape } from '/lib/tape.mjs';
+import { createEnding } from '/lib/ending.mjs';
 import { createRecorder, createRecordings } from './record.js';
 import { dress, icon, setIcon } from './icons.js';
 const $ = (id) => document.getElementById(id);
@@ -133,9 +134,32 @@ async function showRecent() {
   $('recentBox').hidden = !songs.length;
   $('recent').replaceChildren(...songs.slice(0, 4).map(songCard));
 }
+// Kết quả tìm chia thành từng trang, trang sau lấy tiếp từ YouTube khi cần.
+let paging = null; // { text, kind, page, more } của kết quả đang xem
+function showPager(note = '') {
+  $('pager').hidden = !paging || kind !== null || !(paging.page || paging.more);
+  if ($('pager').hidden) return;
+  $('prevPage').disabled = !paging.page || paging.busy; $('nextPage').disabled = !paging.more || paging.busy;
+  $('pageNote').textContent = note || tr`Trang ${paging.page + 1}`;
+}
+async function turnPage(step) {
+  const from = paging, to = from.page + step, mine = ++asked;
+  from.busy = true; showPager(tr`Đang lấy trang ${to + 1}...`);
+  const r = await kara.find(from.text, from.kind, to);
+  from.busy = false;
+  if (mine !== asked) return;
+  if (r.error || !r.songs.length) { if (!r.error) from.more = false; return showPager(r.error ? tr`Chưa lấy được. ${r.error}` : tr('Hết kết quả')); }
+  paging = { ...from, page: r.page, more: r.more };
+  showResults(r.songs); showPager();
+}
+$('prevPage').onclick = () => turnPage(-1);
+$('nextPage').onclick = () => turnPage(1);
+// Cuộn tới cuối trang thì lấy sẵn trang sau, bấm là có ngay.
+new IntersectionObserver(([e]) => { if (e.isIntersecting && paging?.more && !paging.busy) kara.find(paging.text, paging.kind, paging.page + 1); }, { root: $('songs') }).observe($('pager'));
 async function find(text) {
   text = text.trim();
   if (!text) return;
+  $('heard').hidden = true;
   const mine = ++asked, link = /^https?:/i.test(text);
   closeSuggest(); openTab('songs'); openList(null); showResults([]);
   say(link ? tr('Đang đọc link...') : tr('Đang tìm trên YouTube...'));
@@ -143,7 +167,8 @@ async function find(text) {
   if (mine !== asked) return;
   if (r.error) { say(link ? r.error : tr`Chưa tìm được. ${r.error}`, true); return; }
   if (r.added) { $('query').value = ''; typed(); openList('home'); say(tr('Đã thêm vào danh sách đã chọn.')); return; }
-  showResults(r.songs);
+  paging = { text, kind: findKind, page: 0, more: !!r.more };
+  showResults(r.songs); showPager();
   say(r.songs.length ? '' : tr('Không thấy bài nào. Thử gõ ngắn hơn hoặc thêm tên ca sĩ.'));
 }
 $('find').addEventListener('submit', (e) => { e.preventDefault(); find($('query').value); });
@@ -385,6 +410,58 @@ $('query').onkeydown = (e) => {
 $('wipe').onclick = () => { $('query').value = ''; typed(); closeSuggest(); $('query').focus(); if (listing()) showList(); else if (kind !== 'lists') openList('home'); };
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#find')) closeSuggest(); });
 
+// ---------- Tìm bằng giọng nói ----------
+// Bấm micro rồi nói tên bài. Nói xong thì tự dừng, máy đổi thành chữ rồi tìm luôn.
+let talk = null, talkTimer = null; // talk: { stop } khi đang nghe
+function talking(text, { live = false, gone = 0 } = {}) {
+  clearTimeout(talkTimer);
+  $('talking').hidden = !text; $('talking').classList.toggle('live', live); $('talking').lastElementChild.textContent = text;
+  $('talk').setAttribute('aria-pressed', live);
+  if (gone) talkTimer = setTimeout(() => talking(''), gone);
+}
+const loading = (load) => (load ? tr`Lần đầu dùng: đang tải bộ nhận giọng nói (${load.mb} MB), ${load.percent}%` : tr('Lần đầu dùng: đang tải bộ nhận giọng nói...'));
+async function listen() {
+  if (!analyser) return talking(NO_MIC, { gone: 5000 });
+  closeSuggest();
+  if (!(await kara.hearReady()).ready) {
+    talking(loading(state.hearing));
+    const r = await kara.hear();
+    return talking(r.error ? tr`Chưa tải được. ${r.error}` : tr('Đã tải xong. Bấm micro rồi nói tên bài.'), { gone: 8000 });
+  }
+  kara.hear(); // mở sẵn mô hình trong lúc bạn nói
+  const node = new AudioWorkletNode(ctx, 'tape', { numberOfInputs: 1, numberOfOutputs: 1, channelCountMode: 'max' }), parts = [], ended = createEnding(); let rate = 16000;
+  const keep = await new Promise((done) => {
+    talk = { stop: (keep = true) => done(keep) };
+    node.port.onmessage = ({ data }) => {
+      parts.push(data.pcm); rate = data.rate;
+      let sum = 0; for (const x of data.pcm) sum += (x / 32768) ** 2;
+      const level = Math.sqrt(sum / data.pcm.length);
+      $('talking').firstElementChild.style.setProperty('--v', Math.min(1, Math.max(0, (20 * Math.log10(level + 1e-5) + 60) / 45)).toFixed(2));
+      if (ended(level, data.pcm.length / data.rate)) done(true);
+    };
+    source.connect(node); node.connect(ctx.destination); node.port.postMessage({ hold: false });
+    talking(tr('Đang nghe. Nói tên bài hoặc ca sĩ...'), { live: true });
+  });
+  talk = null; node.port.onmessage = null; node.port.postMessage({ hold: true }); try { source.disconnect(node); } catch { /* vừa đổi micro */ } node.disconnect();
+  if (!keep) return talking('');
+  talking(tr('Đang đổi giọng nói thành chữ...'));
+  // Micro 44,1 kHz cho ra 14,7 kHz, mô hình cần đúng 16 kHz.
+  const all = new Int16Array(parts.reduce((a, p) => a + p.length, 0)); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; }
+  const step = rate / 16000, pcm = step === 1 ? all : Int16Array.from({ length: Math.floor((all.length - 1) / step) }, (_, i) => { const x = i * step, k = Math.floor(x); return all[k] + (all[k + 1] - all[k]) * (x - k); });
+  const r = await kara.hear(pcm);
+  if (r.error || !r.text) return talking(r.error || tr('Không nghe rõ. Bấm micro rồi nói gần hơn.'), { gone: 5000 });
+  talking(''); search(r.text);
+  doubt(r);
+}
+$('talk').onclick = () => { if (talk) talk.stop(); else if ($('talking').hidden || talkTimer) listen().catch((e) => { talk = null; talking(e.message, { gone: 5000 }); }); };
+// Nghe nhầm một hai chữ là chuyện thường, nên hỏi YouTube xem câu gần giống mà người ta hay tìm là gì.
+async function doubt({ text, other }) {
+  const mine = asked, [same, second] = await Promise.all([text, other].map(async (q) => (q ? (await kara.suggest(q)).list || [] : []))), list = [...new Set([...same.filter((x) => x !== text.toLowerCase()).slice(0, 2), ...second.slice(0, 1)])];
+  if (mine !== asked || !list.length) return;
+  $('heard').hidden = false; $('heard').lastElementChild.replaceChildren(...list.map((x) => el('button', { className: 'link', textContent: x, onclick: () => search(x) })));
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') talk?.stop(false); });
+
 const blank = (e) => { e.target.style.visibility = 'hidden'; };
 const thumb = (id) => el('img', { src: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '', alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: blank });
 const star = (b, on) => { setIcon(b, 'star'); b.title = b.ariaLabel = on ? tr('Bỏ khỏi yêu thích') : tr('Thêm vào yêu thích'); b.classList.toggle('on', !!on); };
@@ -408,6 +485,7 @@ function songCard(s) {
   return el('li', {}, el('div', { className: 'shot' }, s.id ? thumb(s.id) : el('div', { className: 'none' }, icon('music')), ...(s.duration ? [el('span', { textContent: fmt(s.duration) })] : []), into, mark, now), text, plus);
 }
 function showResults(songs) {
+  $('pager').hidden = true;
   $('results').hidden = !songs.length; $('results').classList.toggle('rows', kind === 'folder');
   $('results').replaceChildren(...songs.map(songCard));
   $('songs').scrollTop = 0;
@@ -502,12 +580,20 @@ $('restore').onclick = async () => {
 $('boardKind').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; boardKind = b.dataset.kind; for (const x of $('boardKind').children) x.setAttribute('aria-pressed', x === b); boardKey = ''; showScores(state); };
 $('wallForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ wall: $('wall').value }); $('wallNote').textContent = r.error || ($('wall').value.trim() ? tr('Đã lưu. Video hiện khi không có bài nào đang hát.') : tr('Đã tắt video nền.')); };
 
+// Buổi mới và xóa hết điểm.
+let sessionWas = 0; // lúc bắt đầu của buổi trước, để bấm nhầm thì quay lại được
+$('newSession').onclick = async () => { const { was } = await kara.sessionNew(); sessionWas = was; $('undoSession').hidden = false; $('clearAsk').hidden = true; $('boardNote').textContent = tr('Đã bắt đầu buổi mới. Điểm cũ vẫn còn ở "Theo người" và "Theo bài".'); };
+$('undoSession').onclick = () => { $('boardNote').textContent = ''; $('undoSession').hidden = true; kara.sessionNew(sessionWas); sessionWas = 0; };
+$('clearScores').onclick = () => { $('undoSession').hidden = true; $('clearAsk').hidden = false; $('boardNote').textContent = tr`Xóa ${state.scored} điểm trong mọi bảng xếp hạng? Xóa rồi thì không lấy lại được.`; $('clearNo').focus(); };
+$('clearNo').onclick = () => { $('clearAsk').hidden = true; $('boardNote').textContent = ''; };
+$('clearYes').onclick = async () => { $('clearAsk').hidden = true; const r = await kara.scoresClear(); sessionWas = 0; $('boardNote').textContent = r.error || tr`Đã xóa ${r.count} điểm.`; };
+
 let boardKey = '', soundKey = '', boardKind = 'buoi', namesKey = '';
 // Xếp hạng từ trước tới nay, theo người hoặc theo bài.
 async function showTop() {
   const k = boardKind, { rows = [] } = await kara.top(k);
   if (k !== boardKind) return;
-  $('boardEmpty').hidden = rows.length > 0;
+  $('boardEmpty').hidden = rows.length > 0; $('boardEmpty').textContent = tr('Chưa có điểm. Hát hết một bài là có tên ở đây.');
   $('top').replaceChildren(...rows.map((x, i) => el('li', {}, el('b', { textContent: i + 1 }), el('div', { className: 'text' }, el('b', { textContent: k === 'nguoi' ? x.by : x.title, title: x.title }), el('span', { className: 'muted', textContent: [k === 'nguoi' ? x.title : x.by || tr('Chưa có tên'), x.times > 1 && tr`${x.times} lượt, trung bình ${x.average}`].filter(Boolean).join(' · ') })), el('strong', { textContent: x.score }))));
 }
 function showScores(s) {
@@ -536,11 +622,13 @@ function showScores(s) {
   const people = [...new Set([...s.names, ...s.queue.map((q) => q.by).filter(Boolean)])], named = JSON.stringify(people);
   if (named !== namesKey) { namesKey = named; $('names').replaceChildren(...people.map((n) => new Option(n))); }
   $('board').hidden = boardKind !== 'buoi'; $('top').hidden = boardKind === 'buoi';
-  const key = JSON.stringify([boardKind, s.board]);
+  $('newSession').disabled = !s.board.length; $('clearScores').disabled = !s.scored; if (!s.scored) $('clearAsk').hidden = true;
+  if (s.board.length) { $('undoSession').hidden = true; if (sessionWas) { sessionWas = 0; $('boardNote').textContent = ''; } }
+  const key = JSON.stringify([boardKind, s.board, s.scored]);
   if (key === boardKey || $('board').querySelector('input:focus')) return; // đang gõ tên thì khoan vẽ lại
   boardKey = key;
   if (boardKind !== 'buoi') { showTop(); return; }
-  $('boardEmpty').hidden = s.board.length > 0;
+  $('boardEmpty').hidden = s.board.length > 0; $('boardEmpty').textContent = s.scored ? tr('Buổi này chưa có điểm. Nghỉ hát quá 6 tiếng thì phần mềm tự sang buổi mới.') : tr('Chưa có điểm. Hát hết một bài là có tên ở đây.');
   $('board').replaceChildren(...s.board.map((x, i) => {
     const name = el('input', { type: 'text', value: x.by, placeholder: tr('Tên người hát'), maxLength: 24, ariaLabel: tr`Tên người hát bài ${x.title}`, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }, onchange: (e) => { const v = e.target.value; setTimeout(() => kara.scoreName(x.n, v)); } });
     name.setAttribute('list', 'names');
@@ -677,7 +765,7 @@ function showDuel(s) {
 }
 
 // ---------- Giới thiệu ----------
-const CREDITS = [['electron', 'Electron', tr('khung chạy phần mềm'), 'MIT'], ['ytdlp', 'yt-dlp', tr('tìm và tải video'), 'Unlicense, GPL 3'], ['ffmpeg', 'FFmpeg', tr('ghép và chuyển đổi video'), 'GPL'], ['uvr', 'Ultimate Vocal Remover', tr('mô hình tách giọng ca sĩ'), 'MIT'], ['onnx', 'ONNX Runtime', tr('chạy mô hình tách giọng'), 'MIT'], ['stretch', 'Signalsmith Stretch', tr('đổi tông'), 'MIT'], ['qr', 'qrcode-generator', tr('vẽ mã QR'), 'MIT'], ['lucide', 'Lucide', tr('hình trên các nút'), 'ISC'], ['font', 'Be Vietnam Pro', tr('phông chữ'), 'OFL 1.1'], ['sound', 'Freesound', tr('tiếng vỗ tay, hò reo'), 'CC0'], ['drum', 'Tom Mai, Wikimedia Commons', tr('hình trống đồng Đông Sơn'), 'CC0']];
+const CREDITS = [['electron', 'Electron', tr('khung chạy phần mềm'), 'MIT'], ['ytdlp', 'yt-dlp', tr('tìm và tải video'), 'Unlicense, GPL 3'], ['ffmpeg', 'FFmpeg', tr('ghép và chuyển đổi video'), 'GPL'], ['uvr', 'Ultimate Vocal Remover', tr('mô hình tách giọng ca sĩ'), 'MIT'], ['nghe', 'Zipformer, k2-fsa', tr('nhận giọng nói tiếng Việt và tiếng Anh'), 'Apache 2.0'], ['onnx', 'ONNX Runtime', tr('chạy mô hình tách giọng và nhận giọng nói'), 'MIT'], ['stretch', 'Signalsmith Stretch', tr('đổi tông'), 'MIT'], ['qr', 'qrcode-generator', tr('vẽ mã QR'), 'MIT'], ['lucide', 'Lucide', tr('hình trên các nút'), 'ISC'], ['font', 'Be Vietnam Pro', tr('phông chữ'), 'OFL 1.1'], ['sound', 'Freesound', tr('tiếng vỗ tay, hò reo'), 'CC0'], ['drum', 'Tom Mai, Wikimedia Commons', tr('hình trống đồng Đông Sơn'), 'CC0']];
 $('credits').append(...CREDITS.map(([page, name, use, terms]) => { const b = el('button', { className: 'link', textContent: name }); b.dataset.page = page; return el('li', {}, b, el('span', { textContent: use }), el('i', { textContent: terms })); }));
 function showAbout(a) {
   if ($('version').textContent) return;
@@ -721,6 +809,7 @@ function showRecordings(s) {
 
 function showState(s) {
   state = s;
+  if (s.hearing !== null && !$('talking').hidden && !talk) talking(loading(s.hearing));
   const extend = s.mode === 'extend', full = !!s.now?.full;
   $('single').setAttribute('aria-pressed', !extend);
   $('extend').setAttribute('aria-pressed', extend);

@@ -2,7 +2,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 const on = (channel) => (fn) => ipcRenderer.on(channel, (_e, data) => fn(data));
 contextBridge.exposeInMainWorld('kara', {
   // Giao diện điều khiển
-  find: (text, kind) => ipcRenderer.invoke('find', text, kind),
+  find: (text, kind, page) => ipcRenderer.invoke('find', text, kind, page),
+  hear: (pcm) => ipcRenderer.invoke('hear', pcm),
+  hearReady: () => ipcRenderer.invoke('hear-ready'),
   suggest: (text) => ipcRenderer.invoke('suggest', text),
   openFile: () => ipcRenderer.invoke('open-file'),
   act: (name, args) => ipcRenderer.invoke('act', { ...args, name }),
@@ -23,6 +25,8 @@ contextBridge.exposeInMainWorld('kara', {
   copyDetails: () => ipcRenderer.invoke('copy-details'),
   options: (o) => ipcRenderer.invoke('options', o),
   scoreName: (n, by) => ipcRenderer.invoke('score-name', n, by),
+  scoresClear: () => ipcRenderer.invoke('scores-clear'),
+  sessionNew: (at) => ipcRenderer.invoke('session-new', at),
   scoreRemove: (n) => ipcRenderer.invoke('score-remove', n),
   soundFolder: () => ipcRenderer.invoke('sound-folder'),
   sendScore: (s) => ipcRenderer.send('score', s),
@@ -34,6 +38,7 @@ contextBridge.exposeInMainWorld('kara', {
   recordSource: () => ipcRenderer.invoke('record-source'),
   recordOpen: (id) => ipcRenderer.invoke('record-open', id),
   recordSave: (id, set) => ipcRenderer.invoke('record-save', id, set),
+  recordName: (id, by) => ipcRenderer.invoke('record-name', id, by),
   recordRemove: (id) => ipcRenderer.invoke('record-remove', id),
   recordFolder: () => ipcRenderer.invoke('record-folder'),
   setMode: (mode) => ipcRenderer.invoke('set-mode', mode),

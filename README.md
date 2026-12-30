@@ -8,7 +8,7 @@ Phần mềm hát karaoke cho Windows. Tìm bài trên YouTube, chiếu ra TV, c
 
 ## Tính năng
 
-- **Chọn bài:** tìm trên YouTube có gợi ý khi gõ, mở thư mục nhạc trên máy, hoặc dán link. Bài đã chọn được tải sẵn.
+- **Chọn bài:** tìm trên YouTube có gợi ý khi gõ, mở thư mục nhạc trên máy, hoặc dán link. Tìm được bằng giọng nói. Bài đã chọn được tải sẵn.
 - **Chiếu ra TV:** hát trong một cửa sổ, hoặc đưa hình sang màn hình thứ hai và điều khiển trên máy tính. Có màn hình ngoài thì mở phần mềm là chiếu luôn.
 - **Điện thoại:** quét mã QR trong cùng mạng Wi-Fi để tìm bài, xếp lượt và cổ vũ. Có mã PIN cho chủ phòng.
 - **Chấm điểm:** so giọng của bạn với từng nốt ca sĩ hát. Bài karaoke không lời thì phần mềm tự tìm bản có ca sĩ để đối chiếu.
@@ -25,7 +25,7 @@ Phần mềm hát karaoke cho Windows. Tìm bài trên YouTube, chiếu ra TV, c
 
 1. Tải `KaraPC-Setup-<phiên bản>.exe` ở trang [Releases](https://github.com/hoangduong98998/KaraPC/releases/latest) rồi mở file.
 2. Bộ cài chưa có chữ ký số nên Windows có thể hiện "Windows protected your PC". Bấm **More info**, rồi **Run anyway**.
-3. Lần đầu mở, KaraPC tải thêm yt-dlp và FFmpeg. Khi dùng tính năng tắt giọng ca sĩ lần đầu, phần mềm tải thêm khoảng 180 MB.
+3. Lần đầu mở, KaraPC tải thêm yt-dlp và FFmpeg. Khi dùng tính năng tắt giọng ca sĩ lần đầu, phần mềm tải thêm khoảng 180 MB. Khi tìm bằng giọng nói lần đầu, phần mềm tải thêm khoảng 104 MB, hoặc 220 MB nếu chưa từng dùng tính năng tắt giọng ca sĩ.
 4. Nếu Windows hỏi quyền mạng, chọn **Allow access** để điện thoại vào được.
 
 Từ bản 1.2.0, KaraPC tự tải và cài bản mới, bạn không phải tải lại bằng tay.

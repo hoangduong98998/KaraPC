@@ -15,10 +15,13 @@
     <div class="box">
       <input id="query" type="text" placeholder="Tên bài, ca sĩ hoặc dán link" aria-label="Tìm bài hát" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list">
       <button type="button" id="wipe" data-icon="x" aria-label="Xóa chữ đang gõ" hidden></button>
+      <button type="button" id="talk" data-icon="mic" title="Tìm bằng giọng nói" aria-label="Tìm bằng giọng nói" aria-pressed="false"></button>
+      <div id="talking" role="status" hidden><i></i><span></span></div>
       <button id="go" data-icon="search" aria-label="Tìm"></button>
       <ul id="suggest" role="listbox" aria-label="Gợi ý" hidden></ul>
     </div>
   </form>
+  <label id="whoBox" title="Bài chọn từ giờ được ghi tên người này, cả ở bảng điểm và bản thu"><svg class="i" aria-hidden="true"><use href="/ui/vendor/icons.svg#user-round"/></svg><input id="forWho" type="text" maxlength="24" placeholder="Ai hát?" aria-label="Tên người hát" list="names" autocomplete="off"></label>
   <div class="screen">
     <label id="targetBox" hidden><span class="unseen">Màn hình</span><select id="target"></select></label>
     <div class="seg" role="group" aria-label="Chế độ màn hình">
@@ -51,6 +54,7 @@
       <button id="openFolder" data-icon="folder-open">Mở thư mục</button>
     </div>
     <p id="findNote" role="status"></p>
+    <p id="heard" hidden>Hoặc bạn muốn tìm: <span></span></p>
     <div id="home">
       <div id="recentBox" hidden><h2>Hát gần đây</h2><ul id="recent" class="songs"></ul></div>
       <div id="adviceBox" hidden><h2>Gợi ý bài tiếp theo</h2><ul id="advice" class="songs"></ul></div>
@@ -77,6 +81,7 @@
       <ul id="fileList"></ul>
     </div>
     <ul id="results" class="songs" hidden></ul>
+    <div id="pager" class="bar" hidden><button id="prevPage" data-icon="chevron-left">Trang trước</button><span id="pageNote" role="status"></span><button id="nextPage" data-icon="chevron-right">Trang sau</button></div>
   </section>
 
   <section id="score" role="tabpanel" aria-labelledby="tab-score" hidden>
@@ -95,7 +100,11 @@
       <div>
         <h1>Bảng xếp hạng</h1>
         <div class="seg" id="boardKind" role="group" aria-label="Xếp hạng theo"><button data-kind="buoi" aria-pressed="true">Buổi này</button><button data-kind="nguoi" aria-pressed="false">Theo người</button><button data-kind="bai" aria-pressed="false">Theo bài</button></div>
-        <p id="boardEmpty" class="muted">Chưa có điểm. Hát hết một bài là có tên ở đây.</p>
+        <div class="bar"><button id="newSession" data-icon="plus">Buổi mới</button><button id="clearScores" data-icon="trash-2">Xóa hết điểm</button></div>
+        <p id="boardNote" role="status"></p>
+        <button id="undoSession" class="link" hidden>Quay lại buổi trước</button>
+        <div id="clearAsk" class="bar" hidden><button id="clearYes" class="primary">Xóa hết</button><button id="clearNo">Thôi</button></div>
+        <p id="boardEmpty" class="muted"></p>
         <ol id="board"></ol>
         <ol id="top" class="board" hidden></ol>
         <datalist id="names"></datalist>
@@ -270,7 +279,8 @@
         <p class="muted">Bản mới được tải khi không ai hát và tự cài lúc bạn đóng phần mềm. Bài đã tải, điểm và cài đặt vẫn giữ nguyên.</p>
         <h2>Dữ liệu của bạn</h2>
         <p>Bài đã tải, điểm, bản thu và cài đặt chỉ nằm trên máy này. Phần mềm không thu thập dữ liệu và không có quảng cáo.</p>
-        <p>KaraPC chỉ vào mạng để tìm và tải bài từ YouTube hoặc trang bạn dán link, tải công cụ từ GitHub và npm, xem và tải bản mới của KaraPC từ GitHub, và nối với điện thoại trong cùng mạng Wi-Fi.</p>
+        <p>Khi bạn tìm bằng giọng nói, máy này tự đổi giọng thành chữ. Giọng nói không gửi đi đâu và không được lưu lại.</p>
+        <p>KaraPC chỉ vào mạng để tìm và tải bài từ YouTube hoặc trang bạn dán link, tải công cụ từ GitHub, npm và Hugging Face, xem và tải bản mới của KaraPC từ GitHub, và nối với điện thoại trong cùng mạng Wi-Fi.</p>
         <h2>Bản quyền bài hát</h2>
         <p>Video và bài hát thuộc về chủ sở hữu của chúng. Bạn chịu trách nhiệm chỉ tải và phát những nội dung mình được phép dùng, theo điều khoản của trang lấy bài. KaraPC không thuộc YouTube hay Google.</p>
       </div>
@@ -297,7 +307,6 @@
   <p id="message" role="status"></p>
   <div id="queueBox">
     <div class="head"><h2>Đã chọn <span id="count"></span></h2><button id="fair" aria-pressed="false" data-icon="repeat-2" title="Mỗi người hát một bài rồi tới người khác. Ai chưa hát được lên trước.">Xoay vòng</button><button id="saveQueue" data-icon="list-plus" title="Lưu các bài này thành danh sách" aria-label="Lưu các bài này thành danh sách"></button></div>
-    <input id="forWho" type="text" maxlength="24" placeholder="Chọn bài cho ai? (không bắt buộc)" aria-label="Chọn bài cho ai" list="names" autocomplete="off">
     <p id="empty" class="muted">Chưa có bài nào. Bấm dấu cộng ở một bài để thêm vào đây.</p>
     <ol id="queue"></ol>
   </div>
