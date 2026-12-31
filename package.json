@@ -1,7 +1,7 @@
 {
   "name": "karapc",
   "productName": "KaraPC",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Phần mềm hát karaoke cho Windows: tìm bài trên YouTube, chấm điểm, chọn bài bằng điện thoại, chiếu ra TV",
   "license": "GPL-3.0-only",
   "homepage": "https://github.com/hoangduong98998/KaraPC",

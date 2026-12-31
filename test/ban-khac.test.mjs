@@ -105,6 +105,12 @@ test('bản đối chứng: giữ tiếng cạnh bài và dùng lại, đưa n�
   like.a = 0.2; like.b = 0.7; asked = []; down = []; some.length = 0; r = await p.get('not', 'k2', song, file, { first: true, onPart: (n) => some.push(n) }); assert.equal(r.from.id, 'b'); assert.deepEqual([asked, down, some], [['lyrics', 'all'], ['a', 'b'], []]);
   // Làm sẵn mỗi lúc hai bài, bài gần tới lượt trước. Bỏ bài giữa chừng thì không để lại file dở.
   like.a = 0.9; slow = 25; down = []; const began = [], queue = ['q3', 'q2', 'q1', 'q0'], q = make({ rank: (k) => +k[1] }), all = queue.map((k) => q.get('not', k, song, async () => { began.push(k); return 'x.mp4'; }).catch(() => null)); await new Promise((ok) => setTimeout(ok, 8)); q.keepOnly(new Set(['q3', 'q0'])); assert.ok(!q.remove('q3')); await Promise.all(all);
+  // Đang ghi nốt thì bị bỏ, rồi bài bị xóa ngay: không để lại tiếng của bản đối chứng. Không bị xóa thì tiếng được giữ cho lần sau.
+  for (const [key, removed] of [['x1', true], ['x2', false]]) {
+    let started, stop; const begun = new Promise((ok) => { started = ok; }), s = make({ splitter: { notes: () => { started(); return new Promise((_ok, no) => { stop = no; }); }, cancel: () => setTimeout(() => stop(new Error('hủy')), 5), warm() {} } });
+    const job = s.get('not', key, song, file).catch(() => null); await begun; s.keepOnly(new Set()); if (removed) s.leave(key); await job;
+    assert.equal(s.list().some((x) => x.key === key), !removed);
+  }
   assert.ok(q.cached('q3', 'not') && q.cached('q0', 'not') && !q.cached('q1', 'not') && q.idle()); assert.deepEqual(fs.readdirSync(out).filter((f) => f.startsWith('tam-')), []);
   fs.rmSync(dir, { recursive: true, force: true });
 });

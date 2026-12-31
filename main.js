@@ -6,6 +6,7 @@ const { createServer } = require('./lib/server');
 const { parseLink } = require('./lib/links');
 const { createTools } = require('./lib/tools');
 const { createDownloader } = require('./lib/downloader');
+const { createBackdrop } = require('./lib/backdrop');
 const { createAdvice, createSearch, createSuggest, KINDS } = require('./lib/search');
 const { createQueue } = require('./lib/queue');
 const { createRemote, newToken } = require('./lib/remote');
@@ -65,7 +66,7 @@ const UPDATE_FROM = (process.env.KARA_APPDATA && process.env.KARA_CAP_NHAT) || '
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
 
-let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, hearing, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater;
+let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, hearing, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater, backdrop;
 let turn = 0; // tăng mỗi lần đổi bài, để kết quả của bài cũ đến muộn không chen vào
 let nextTimer = null;
 let leaving = false; // Windows đang tắt máy hoặc đăng xuất: không cài lúc này, kẻo bị ngắt giữa chừng
@@ -296,6 +297,20 @@ function readDisplays() {
 function displayState() {
   const displays = readDisplays(), target = pickStage(displays, settings.stageKey);
   return { displays, stageTarget: target && target.id };
+}
+
+// Đang chiếu mà Windows đổi độ phân giải, tỉ lệ phóng hay tần số quét của TV: đặt lại cửa sổ chiếu cho kín màn hình.
+let settling = null;
+function screenChanged() { clearTimeout(settling); settling = setTimeout(fitScreen, 700); }
+function fitScreen() {
+  pushState(displayState());
+  const d = state.mode === 'extend' && state.stageDisplay !== null && screen.getAllDisplays().find((x) => x.id === state.stageDisplay);
+  if (!d || !stageWin || stageWin.isDestroyed()) return;
+  const same = () => { const a = stageWin.getBounds(); return ['x', 'y', 'width', 'height'].every((k) => Math.abs(a[k] - d.bounds[k]) <= 1); }, was = stageWin.getBounds();
+  if (!same()) { stageWin.setFullScreen(false); stageWin.setBounds(d.bounds); stageWin.setBounds(d.bounds); stageWin.setFullScreen(true); }
+  clearStageDisplay(readDisplays(), { id: d.id });
+  placeStage();
+  log('màn hình đổi chế độ', { size: d.size, scale: d.scaleFactor, hz: d.displayFrequency, was, now: stageWin.getBounds(), fits: same() });
 }
 
 // Cửa sổ điều khiển nằm trên màn hình sắp chiếu thì chuyển sang màn hình còn lại.
@@ -908,11 +923,22 @@ function sendOptions() {
   const { fxVolume, lane, level, record, wall, ticker, mood, lag, speaker, mix } = settings;
   toStage({ name: 'options', fxVolume, lane, level, ticker, mood, lag, speaker });
   toStage({ name: 'recording', on: !!record });
-  toStage({ name: 'wall', id: wall });
+  showWall(wall);
   dressWindow();
   queue.setFair(settings.fair);
   updater?.follow(settings.autoUpdate && !SELFTEST && (!process.env.KARA_APPDATA || !!UPDATE_FROM));
   pushState({ options: { ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, settings[k]])), mix } });
+}
+
+// Video nền: phát đoạn đã tải về máy. src null là đang tải, false là không tải được nên phát thẳng từ YouTube.
+let wallFile = { id: '', src: null };
+function showWall(id) {
+  if (backdrop) {
+    backdrop.want(id);
+    const file = backdrop.file();
+    if (wallFile.id !== id || !wallFile.src) wallFile = { id, src: file ? server.addMedia(file) : file };
+  } else wallFile = { id, src: false };
+  toStage({ name: 'wall', ...wallFile });
 }
 
 // Thanh tiêu đề và ba nút của cửa sổ theo màu của giao diện đang chọn.
@@ -1154,6 +1180,7 @@ function registerIpc() {
     rect = { x: Math.round(r.x), y: Math.round(r.y), width: Math.max(200, Math.round(r.width)), height: Math.max(120, Math.round(r.height)) };
     if (state.mode === 'single') placeStage();
   });
+  listen('display-settings', () => { if (process.platform === 'win32') shell.openExternal('ms-settings:display-advanced'); });
   listen('sound-settings', () => { if (process.platform === 'win32') shell.openExternal('ms-settings:sound'); });
   listen('save-result', (key, value) => {
     if (!['mic', 'audioOutput', 'tape'].includes(key)) return;
@@ -1283,6 +1310,7 @@ app.whenReady().then(async () => {
   setInterval(() => { if (state.store.moving === null) tidyVideos(); recordings.sweep(); if (!state.now) turnSession(); }, 5 * 60 * 1000);
   updater = createUpdater({ dir: path.join(dir, 'cap-nhat'), latest: (o) => latest({ ...o, from: UPDATE_FROM }), canInstall: app.isPackaged && process.platform === 'win32', busy: () => status.state === 'playing' || !!state.download || queue.list().length > 0, onChange: (update) => pushState({ update }), onLog: log });
   updater.tidy();
+  if (!test || test.backdrop) backdrop = createBackdrop({ dir: path.join(dir, 'video-nen'), tools, busy: () => !downloader.idle(), onChange: (id) => { if (id === settings.wall) showWall(id); }, onLog: log });
   // Chuẩn bị công cụ ngay khi mở phần mềm để bài đầu tiên không phải chờ.
   if (!test?.offline) tools.ensure().then(() => tools.yt(['--version'])).catch((e) => log('chưa chuẩn bị được công cụ', { message: e.message }));
 
@@ -1320,7 +1348,7 @@ app.whenReady().then(async () => {
   const fit = () => { const [width, height] = win.getContentSize(); control.setBounds({ x: 0, y: 0, width, height }); };
   win.on('resize', fit);
   for (const name of ['query-session-end', 'session-end']) win.on(name, () => { leaving = true; });
-  win.on('closed', () => { hearing.stop(); splitter.stopAll(); converter.stopAll(); if (!leaving && (settings.autoUpdate || comeBack)) updater.install({ reopen: comeBack }); app.exit(process.exitCode || 0); });
+  win.on('closed', () => { hearing.stop(); splitter.stopAll(); converter.stopAll(); backdrop?.stop(); if (!leaving && (settings.autoUpdate || comeBack)) updater.install({ reopen: comeBack }); app.exit(process.exitCode || 0); });
   fit();
   placeStage();
   if (!test && settings.autoExtend && displayState().stageTarget) setMode('extend', 'mở phần mềm').catch((e) => log('chưa chiếu được ra màn hình ngoài', { message: e.message })); // có màn hình ngoài thì chiếu luôn
@@ -1331,6 +1359,8 @@ app.whenReady().then(async () => {
     if (state.stageDisplay === d.id) setMode('single', 'rút màn hình');
     pushState(displayState());
   });
+
+  screen.on('display-metrics-changed', screenChanged);
 
   await openPages();
 
@@ -1346,7 +1376,7 @@ app.whenReady().then(async () => {
     const before = new Set(shelf.list().map((x) => x.key));
     // Xong thì xóa các bài do tự kiểm tra tải về, để mục Đã tải chỉ có bài của bạn.
     const clean = async () => { stopCurrent(); for (const i of [...queue.list()]) queue.remove(i.qid); splitter.stopAll(); await wait(800); log('dọn bài của tự kiểm tra', shelf.remove(shelf.list().map((x) => x.key).filter((k) => !before.has(k)))); };
-    test.run({ win, tools, folder, converter, restore, backup, sounds, toStage, act, openList, remote, state, results, queue, stage, control, downloader, library, splitter, shelf, partner, recordings, duel, search, addSong, setMode, moveStore, load, official, save, status: () => status, loaded: () => loaded, settings, readDisplays, wait })
+    test.run({ win, tools, folder, converter, restore, backup, sounds, toStage, act, openList, remote, state, results, queue, stage, control, downloader, library, splitter, shelf, partner, recordings, duel, search, addSong, setMode, moveStore, load, official, save, status: () => status, loaded: () => loaded, settings, readDisplays, backdrop, server, wait })
       .catch((e) => { results.tests.loi = e.stack; save(); console.log(e.stack); return false; }).then(async (ok) => { await clean().catch((e) => log('chưa dọn được bài của tự kiểm tra', { message: e.message })); process.exitCode = ok ? 0 : 1; app.exit(process.exitCode); });
   }
 });
