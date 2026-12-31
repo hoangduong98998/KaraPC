@@ -31,7 +31,10 @@
   </div>
   <ul id="suggest" hidden></ul>
   <div id="under">
-    <label class="name" id="nameBox">Tên của bạn, hiện cạnh bài bạn chọn<input id="name" type="text" maxlength="24" placeholder="Ví dụ: Hoa" autocomplete="nickname"></label>
+    <div id="nameBox">
+      <label class="name">Tên của bạn, hiện cạnh bài bạn chọn<input id="name" type="text" maxlength="24" placeholder="Ví dụ: Hoa" autocomplete="nickname" enterkeyhint="done"></label>
+      <label class="name">Người hát cùng, để trống nếu hát một mình<input id="mate" type="text" maxlength="24" placeholder="Ví dụ: Minh" autocomplete="off" enterkeyhint="done"></label>
+    </div>
     <p id="hello" hidden></p>
     <p id="note" role="status"></p>
     <p id="heard" hidden>Hoặc bạn muốn tìm: <span></span></p>
@@ -42,7 +45,7 @@
 
 <main id="view-queue" class="pad" hidden>
   <h1>Đã chọn</h1>
-  <p id="empty">Chưa có bài nào. Sang mục Tìm bài và bấm dấu cộng để thêm.</p>
+  <p id="empty">Chưa có bài nào. Sang mục Tìm bài và bấm vào hình hoặc dấu cộng để thêm.</p>
   <ol id="queue"></ol>
   <div id="boardBox" hidden><h1>Điểm cao buổi này</h1><ol id="board"></ol></div>
 </main>

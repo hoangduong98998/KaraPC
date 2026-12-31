@@ -27,6 +27,7 @@ async function run(k) {
   if (process.argv.includes('--selftest-7')) return require('./tu-kiem-tra-7')(k);
   if (process.argv.includes('--selftest-8')) return require('./tu-kiem-tra-8')(k);
   if (process.argv.includes('--selftest-6')) return require('./tu-kiem-tra-6')(k);
+  if (process.argv.includes('--selftest-9')) return require('./tu-kiem-tra-9')(k);
   const { state, results, queue, stage, control, downloader, search, act, setMode, official, status, wait } = k;
   const t = results.tests, until = async (fn, ms) => { const from = Date.now(); while (Date.now() - from < ms) { if (await fn()) return +((Date.now() - from) / 1000).toFixed(1) || 0.1; await wait(50); } return false; };
   const playing = (after = 0.5) => status().state === 'playing' && status().time > after;

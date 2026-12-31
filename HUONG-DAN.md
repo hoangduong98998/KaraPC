@@ -7,7 +7,7 @@ Mở bằng biểu tượng **KaraPC** trên màn hình nền hoặc trong menu 
 - **Tìm:** gõ tên bài hoặc ca sĩ, gợi ý hiện ra ngay khi gõ. Cạnh ô tìm có ba nút: **Karaoke** tự thêm chữ "karaoke", **Có lời** tự thêm chữ "lyrics", **Tất cả** tìm đúng chữ bạn gõ.
 - **Xem thêm kết quả:** cuối danh sách có nút **Trang sau** và **Trang trước**.
 - **Tìm bằng giọng nói:** bấm nút micro trong ô tìm, nói tên bài hoặc ca sĩ rồi đợi một giây. Phần mềm nghe được tiếng Việt và tiếng Anh, dùng micro đang chọn ở thẻ **Cài đặt**. Nghe nhầm thì chọn một câu ở dòng **Hoặc bạn muốn tìm**, hoặc sửa lại chữ trong ô. Bấm micro lần nữa để dừng sớm, phím **Esc** để bỏ. Lần đầu dùng phải đợi tải bộ nhận giọng nói khoảng 104 MB, hoặc 220 MB nếu máy chưa từng dùng tính năng tắt giọng ca sĩ. Giọng nói được đổi thành chữ ngay trên máy tính, không gửi ra ngoài và không lưu lại.
-- **Thêm bài:** bấm dấu cộng ở góc ảnh. Bài nằm trong danh sách **Đã chọn** và được tải sẵn. Hết bài, phần mềm tự sang bài kế tiếp.
+- **Thêm bài:** bấm vào hình của bài hoặc bấm dấu cộng, trên máy tính và điện thoại đều vậy. Trên điện thoại, vuốt để cuộn, giữ lâu hoặc chạm để dừng trang đang trôi thì không tính là chọn. Bài nằm trong danh sách **Đã chọn** và được tải sẵn. Hết bài, phần mềm tự sang bài kế tiếp.
 - **Đã tải, Đã hát, Yêu thích:** các nút phía trên. Bài trong mục **Đã tải** phát được ngay, không phải chờ tải lại. Gõ không dấu hoặc chỉ gõ chữ cái đầu cũng ra ("ntqe" ra "Ngày Tết quê em").
 - **Gợi ý bài tiếp theo:** ở mục **Khám phá**, chọn theo các bài bạn vừa hát.
 - **Mở thư mục:** chỉ một thư mục có sẵn các bài của bạn. Phần mềm chỉ đọc thư mục đó (kể cả thư mục con), nhớ cho lần sau, không quét chỗ khác trên máy. Đọc được MP4, MKV, AVI, MPG, DAT, VOB, WMV, MP3 và các loại hay gặp khác. Loại nào trình phát không đọc thẳng được thì tự chuyển đổi trước khi hát. File gốc của bạn không bị sửa.
@@ -23,7 +23,9 @@ Mở bằng biểu tượng **KaraPC** trên màn hình nền hoặc trong menu 
 
 - Kéo một bài trong **Đã chọn** để đổi chỗ.
 - **Ai hát?** ở cạnh thanh tìm: ghi tên người hát rồi chọn bài. Các bài chọn từ lúc đó mang tên này, cả ở bảng điểm và bản thu. Xóa tên trong ô khi không cần nữa.
-- **Xoay vòng**: mỗi người hát một bài rồi tới người khác, ai chưa hát được lên trước. Bài bạn tự kéo hoặc đưa lên đầu vẫn được giữ chỗ.
+- **Hai người hát chung một bài** (bộ có hai micro): ghi thêm tên người thứ hai ở ô **Hát cùng?** ngay bên cạnh. Cửa sổ hẹp thì ô này hiện ra khi bấm vào **Ai hát?**. Trên điện thoại thì bấm **Thêm người hát cùng**. Phần mềm không tự nhận ra ai đang hát, tên là do bạn ghi.
+- Bấm vào tên có hình bút chì ở bài đang chờ hoặc bài đang hát để sửa lại một hoặc hai người hát. Bấm sẵn các tên đã dùng cho khỏi gõ. Khách dùng điện thoại chỉ sửa được bài do chính mình chọn.
+- **Xoay vòng**: mỗi người hát một bài rồi tới người khác, ai chưa hát được lên trước. Bài hai người hát tính là một lượt của cả hai. Bài bạn tự kéo hoặc đưa lên đầu vẫn được giữ chỗ.
 
 ## Quản lý bài đã tải
 
@@ -86,7 +88,7 @@ KaraPC tự xem trang phát hành trên GitHub khi mở phần mềm và sau m�
 - Không tìm được bản nào khớp thì phần mềm so nốt bạn hát với hợp âm của nhạc.
 - Tải quá nhiều trong một buổi thì YouTube có thể tạm từ chối. Khi đó phần tìm bản khác nghỉ 45 phút để nhường lượt tải cho bài bạn chọn.
 - Cả hai cách đều cộng thêm giữ nốt, ngân, to nhỏ và hát đủ bài. Phần mềm không nghe được lời hát đúng hay sai.
-- **Bảng xếp hạng** ở thẻ **Điểm** xem được theo buổi này, theo người hoặc theo bài từ trước tới nay. Bấm vào tên để sửa.
+- **Bảng xếp hạng** ở thẻ **Điểm** xem được theo buổi này, theo người hoặc theo bài từ trước tới nay. Bấm vào tên để sửa, ô bên cạnh là người hát cùng. Bài hai người hát được tính cho cả hai ở mục **Theo người**.
 - **Buổi này** bắt đầu lại khi nghỉ hát quá 6 tiếng, hoặc khi bạn bấm **Buổi mới**. Điểm cũ vẫn còn ở **Theo người** và **Theo bài**. Bấm nhầm thì bấm **Quay lại buổi trước**.
 - **Xóa hết điểm** xóa điểm trong cả ba bảng. Phần mềm hỏi lại trước khi xóa vì không lấy lại được.
 - Đường micro vào máy tính phải chỉ có giọng hát. Bộ hát, mixer hoặc soundcard có chế độ thu cả nhạc lẫn giọng thì chuyển sang chế độ chỉ thu micro. Nếu không, máy chấm luôn cả tiếng nhạc và điểm không đúng.
@@ -105,7 +107,7 @@ KaraPC tự xem trang phát hành trên GitHub khi mở phần mềm và sau m�
 
 - Thẻ **Thu âm**: đánh dấu **Thu âm các bài hát**. Mỗi bài hát xong thành một bản thu gồm giọng của bạn và nhạc.
 - Bấm vào bản thu để nghe lại, chỉnh giọng to nhỏ, chỉnh cho giọng khớp nhạc, rồi bấm **Lưu file**. File nằm trong thư mục Nhạc, mục KaraPC. Quét mã QR để tải về điện thoại.
-- Ô bên phải mỗi bản thu là tên người hát, bấm vào để sửa. Bảng điểm và bản thu của cùng một lượt hát luôn mang chung một tên, sửa ở đâu cũng được. Bản đã lưu mà đổi tên thì bấm **Lưu file** lại để file mang tên mới.
+- Hai ô bên phải mỗi bản thu là tên người hát và người hát cùng, bấm vào để sửa. Bảng điểm và bản thu của cùng một lượt hát luôn mang chung tên, sửa ở đâu cũng được. File lưu ra mang tên cả hai người. Bản đã lưu mà đổi tên thì bấm **Lưu file** lại để file mang tên mới.
 - Bản thu chưa lưu tự xóa sau 24 giờ.
 
 ## Cổ vũ
@@ -128,7 +130,7 @@ Mã đổi sau mỗi buổi.
 
 Sau đó chọn **Cho phép** khi điện thoại hỏi về micro. Chỉ làm vậy với trang của KaraPC trong Wi-Fi nhà bạn. Nếu quét mã bằng Zalo hoặc Facebook thì mở trang bằng Safari hoặc Chrome, vì trang bên trong các ứng dụng đó không dùng được micro. Không muốn làm bước này thì dùng nút micro có sẵn trên bàn phím điện thoại.
 
-Muốn khách chỉ chọn bài và cổ vũ: đặt mã PIN ở thẻ **Điện thoại** rồi đánh dấu **Khách chỉ được chọn bài và cổ vũ**. Khách bỏ được bài do chính mình chọn. Chủ phòng nhập mã PIN một lần ở mục **Điều khiển** trên điện thoại là qua bài, đổi tông, âm lượng được.
+Muốn khách chỉ chọn bài và cổ vũ: đặt mã PIN ở thẻ **Điện thoại** rồi đánh dấu **Khách chỉ được chọn bài và cổ vũ**. Khách bỏ được bài và sửa được tên người hát của bài do chính mình chọn. Chủ phòng nhập mã PIN một lần ở mục **Điều khiển** trên điện thoại là qua bài, đổi tông, âm lượng được.
 
 ## Nối micro và loa
 
