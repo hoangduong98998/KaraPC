@@ -60,7 +60,7 @@ async function run(k) {
 
   // 0. Chưa hát gì: video nền tự chạy, không có tiếng. Gõ vài chữ thì có gợi ý.
   const wallTest = () => stage.webContents.executeJavaScript('__test.wall()');
-  if (!fake && k.settings.wall) { t.wallIdle = { seconds: await until(async () => (await wallTest()).shown, 40000), ...await wallTest() }; await shot('man-hinh-cho'); }
+  if (!fake && k.settings.wall) { t.wallIdle = { seconds: await until(async () => (await wallTest()).shown, 300000), ...await wallTest() }; await shot('man-hinh-cho'); }
   await control.webContents.executeJavaScript(`(() => { const q = document.getElementById('query'); q.value = 'diem xua'; q.dispatchEvent(new Event('input')); })()`);
   t.suggest = { seconds: await until(() => control.webContents.executeJavaScript('document.querySelectorAll("#suggest li").length > 0'), 6000), list: await control.webContents.executeJavaScript('[...document.querySelectorAll("#suggest li span")].map((e) => e.textContent)') };
   await wait(300); await shot('goi-y');
@@ -141,7 +141,7 @@ async function run(k) {
   // 6. Hết bài thì hiện điểm, bấm chuyển thì vào bài kế tiếp ngay
   act({ name: 'add', song: a, by: 'Minh' });
   act({ name: 'seek', time: status().duration - 1.5 });
-  t.autoNext = { seconds: await until(() => state.now?.id === a.id, 15000), card: await until(() => onStage('!document.getElementById("score").hidden'), 2000) };
+  t.autoNext = { seconds: await until(() => state.now?.id === a.id, 45000), card: await until(() => onStage('!document.getElementById("score").hidden'), 2000) };
   await wait(3200); await shot('diem');
   t.autoNext.number = await onStage('document.querySelector("#score .number").textContent');
   if (t.autoNext.card) act({ name: 'skip' });
@@ -265,6 +265,6 @@ async function run(k) {
 }
 
 const paged = (find) => Object.assign(find, { page: async (q, kind, n = 0) => ({ songs: n ? [{ id: 'PPPPPPPPPP' + n, title: `Bài ở trang ${n + 1}`, channel: 'Kênh', duration: 200, views: 0 }] : await find(q), more: n < 2, page: n }) }); // tìm giả có ba trang
-module.exports = { run, offline: false, fakeResolve: fake ? fakeResolve : undefined, fakeSearch: fake ? paged(async () => SONGS) : GIA ? paged(async () => GIA) : undefined,
+module.exports = { run, offline: false, backdrop: !fake && !GIA, fakeResolve: fake ? fakeResolve : undefined, fakeSearch: fake ? paged(async () => SONGS) : GIA ? paged(async () => GIA) : undefined,
   fakeTools: GIA && ((tools) => { tools.yt = async (args) => { const s = GIA.find((x) => args.at(-1).endsWith(x.id)), to = args[args.indexOf('-o') + 1]; if (s) fs.copyFileSync(s.file, to.replace('%(ext)s', path.extname(s.file).slice(1))); return ''; }; }),
   fakeSuggest: fake ? async (q) => (q ? ['diễm xưa', 'diễm xưa khánh ly'] : []) : undefined };

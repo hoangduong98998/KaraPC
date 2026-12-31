@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('kara', {
   playDirect: () => ipcRenderer.invoke('play-direct'),
   removeVideos: (keys) => ipcRenderer.invoke('remove-videos', keys),
   soundSettings: () => ipcRenderer.send('sound-settings'),
+  displaySettings: () => ipcRenderer.send('display-settings'),
   saveResult: (key, value) => ipcRenderer.send('save-result', key, value),
   mirrorSource: () => ipcRenderer.invoke('mirror-source'),
   getState: () => ipcRenderer.invoke('get-state'),

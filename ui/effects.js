@@ -7,7 +7,11 @@ export function createEffects(canvas) {
   let bits = [], running = false, last = 0, later = [];
 
   // ---------- Hình ----------
-  function fit() { if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; } }
+  // Vẽ nét nhất là Full HD. Màn hình to hơn 2560 điểm ảnh thì card đồ họa đã phải làm nhiều việc rồi, nên chỉ vẽ 1280 điểm: đo trên TV 4K với card Intel, vẽ Full HD làm video khựng cả giây.
+  function fit() {
+    const real = canvas.clientWidth * devicePixelRatio, r = Math.min(real, real > 2560 ? 1280 : 1920) / canvas.clientWidth, w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
+    if (canvas.clientWidth && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
+  }
   function start() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); } }
   function step(t) {
     const dt = Math.min(0.05, (t - last) / 1000), w = canvas.width, h = canvas.height;

@@ -591,7 +591,7 @@ $('restore').onclick = async () => {
   $('backupNote').textContent = r.error || tr`Đã khôi phục cài đặt${got ? tr`, thêm ${got}` : ''}. Những gì đang có trên máy vẫn còn.`;
 };
 $('boardKind').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; boardKind = b.dataset.kind; for (const x of $('boardKind').children) x.setAttribute('aria-pressed', x === b); boardKey = ''; showScores(state); };
-$('wallForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ wall: $('wall').value }); $('wallNote').textContent = r.error || ($('wall').value.trim() ? tr('Đã lưu. Video hiện khi không có bài nào đang hát.') : tr('Đã tắt video nền.')); };
+$('wallForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ wall: $('wall').value }); $('wallNote').textContent = r.error || ($('wall').value.trim() ? tr('Đã lưu. Video hiện sau khi tải xong, lúc không có bài nào đang hát.') : tr('Đã tắt video nền.')); };
 
 // Buổi mới và xóa hết điểm.
 let sessionWas = 0; // lúc bắt đầu của buổi trước, để bấm nhầm thì quay lại được
@@ -722,7 +722,7 @@ function tell(whole = false) {
 setInterval(tell, 500, false);
 
 // Khi chiếu ra màn hình ngoài, khung hình ở đây phát lại đúng những gì đang chiếu.
-let mirrorTurn = 0, mirroring = false;
+let mirrorTurn = 0, mirroring = false, mirrorSize = { maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 };
 function showMirror(on) {
   if (on === mirroring) return;
   mirroring = on;
@@ -736,7 +736,7 @@ function showMirror(on) {
     let stream;
     try {
       const { id } = await kara.mirrorSource();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 } } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, ...mirrorSize } } });
     } catch { if (tries) setTimeout(start, 1000, tries - 1); return; } // không lấy được hình thì còn dòng chữ báo đang chiếu
     if (mine !== mirrorTurn) { for (const t of stream.getTracks()) t.stop(); return; }
     stream.getVideoTracks()[0].onended = () => setTimeout(start, 500, 3);
@@ -794,6 +794,7 @@ $('latest').onclick = async () => {
   $('latest').disabled = false;
   if (r.error || !r.newer) $('aboutNote').textContent = r.error || (r.version ? tr('Bạn đang dùng bản mới nhất.') : tr('Chưa có bản nào được đăng trên GitHub.'));
 };
+$('slowOpen').onclick = () => kara.displaySettings();
 $('autoExtend').onchange = (e) => kara.options({ autoExtend: e.target.checked });
 $('autoUpdate').onchange = (e) => kara.options({ autoUpdate: e.target.checked });
 $('updateNow').onclick = async () => { const r = await kara.updateNow(); $('aboutNote').textContent = r.error || tr('Phần mềm sẽ tắt để cài bản mới, rồi tự mở lại sau khoảng nửa phút.'); };
@@ -879,6 +880,10 @@ function showState(s) {
   const many = s.displays.length > 1;
   $('targetBox').hidden = !many;
   fill($('target'), s.displays.map((d) => [`${d.label || tr('Màn hình laptop')} ${d.width}×${d.height}`, d.id, d.id === s.stageTarget]));
+  // TV 4K cắm qua dây hoặc đầu chuyển đời cũ thường chỉ chạy 30 Hz, khi đó hình nào cũng kém mượt.
+  const shown = s.displays.find((d) => d.id === s.stageTarget), slow = !!shown && shown.hz > 0 && shown.hz < 45;
+  $('slowBox').hidden = !slow;
+  if (slow) $('slowNote').textContent = tr`${shown.label || tr('Màn hình ngoài')} đang chạy ở ${shown.hz} Hz nên hình chuyển động kém mượt. Hãy chọn 60 Hz trong cài đặt Windows. Không có 60 Hz thì hạ độ phân giải xuống 1920×1080, hoặc thay dây HDMI hay đầu chuyển đời mới hơn.`;
   $('extend').title = many ? '' : tr('Chưa thấy màn hình ngoài. Nút này sẽ mở một cửa sổ rời để thử.');
 }
 
@@ -1042,6 +1047,6 @@ async function measure({ quietSeconds = 5, singSeconds = 8 } = {}) {
   $('measure').disabled = false;
 }
 $('measure').onclick = () => measure();
-window.__test = { tapes, recorder, sideAt, sides: () => sides, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
+window.__test = { tapes, recorder, sideAt, sides: () => sides, mirror: (on, size) => { if (size) mirrorSize = size; showMirror(false); showMirror(on); }, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
 
 setupAudio();
