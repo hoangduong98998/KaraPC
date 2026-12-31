@@ -79,3 +79,12 @@ test('bấm vào hình: chuột luôn chọn, ngón tay phải chạm tại ch�
   assert.equal(count(() => { send('pointerdown'); after(60); send('click', 50, 50, { target: { closest: () => ({}) } }); }), 0, 'nút nằm trên hình');
   assert.equal(count(() => send('click')), 1, 'bấm bằng bàn phím hay phần mềm đọc màn hình');
 });
+test('sửa tên bài đang hát thì người ghi nhầm không bị tính một lượt', () => {
+  const q = createQueue(), add = (by, by2) => q.add({ title: `Bài của ${by}`, by, by2 }); q.setFair(true);
+  const wrong = add('Lan'); add('Hoa'); q.take(); q.sing(wrong.qid, 'Tú', 'Minh'); q.sing(wrong.qid, 'Minh', '');
+  assert.deepEqual(['Lan', 'Tú', 'Minh'].map((x) => add(x).turn), [1, 1, 2]);
+});
+test('tên gợi ý: người hát gần đây nhất đứng cuối, kể cả khi đã hát từ lâu', () => {
+  const lib = createLibrary({ file: path.join(folder(), 'thu-vien.json') }); for (const by of ['Lan', 'Hoa', 'Tú', 'Lan']) lib.addScore({ title: 'Bài', by, score: 80 }, 0);
+  assert.deepEqual(lib.names(), ['Hoa', 'Tú', 'Lan']);
+});

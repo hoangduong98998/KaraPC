@@ -122,6 +122,13 @@ setInterval(() => {
   if (++stuck < 4) return;
   stuck = 0; video.currentTime = t + 0.05; kara.sendStatus({ turn, stuck: t });
 }, 1000);
+// Mỗi giây báo đã phát và bỏ bao nhiêu hình, để main.js biết máy có đuối sức không (lib/strain.js).
+let counted = null;
+setInterval(() => {
+  const q = kind === 'file' && !holding && !video.paused && !video.seeking && video.readyState > 2 ? video.getVideoPlaybackQuality() : null, old = counted;
+  counted = q && { request, at: performance.now(), all: q.totalVideoFrames, dropped: q.droppedVideoFrames };
+  if (q && old?.request === request && q.totalVideoFrames > old.all) kara.sendStatus({ turn, smooth: { frames: q.totalVideoFrames - old.all, dropped: q.droppedVideoFrames - old.dropped, seconds: (counted.at - old.at) / 1000 } });
+}, 1000);
 
 // ---------- Giọng ca sĩ đã tách ----------
 // Hình vẫn là video gốc. Khi tắt giọng ca sĩ, tiếng của video được thay bằng phần nhạc đã tách (beat), kèm tiếng ca sĩ nhỏ hơn nếu muốn.
@@ -214,25 +221,29 @@ window.__test = { sound: () => ({ rate: video.playbackRate, beatRate: beat.playb
 const effects = createEffects($('fx'));
 const canDraw = () => kind !== 'youtube'; // không vẽ đè lên trình phát chính thức của YouTube
 const notes = [];
+let noteTimer = null, showing = null;
 function say(note) { if (notes.length < 6 && canDraw()) notes.push(note); if (notes.length && $('say').hidden) nextNote(); }
+// Đang có lời chúc to thì lời nhắn đợi, vì xếp chồng cả hai sẽ che tới lời bài hát.
 function nextNote() {
-  const note = notes.shift();
+  clearTimeout(noteTimer);
+  const note = showing = $('greet').hidden ? notes.shift() : null;
   $('say').hidden = !note;
   if (!note) return;
   $('say').querySelector('b').textContent = note.by;
   $('say').querySelector('span').textContent = note.text;
   $('say').style.animation = 'none'; void $('say').offsetWidth; $('say').style.animation = '';
-  setTimeout(nextNote, 6000);
+  noteTimer = setTimeout(nextNote, 6000);
 }
 // Lời chúc to giữa màn hình, kèm bóng bay và pháo giấy.
 let greetTimer = null;
 function greet(text) {
   if (!canDraw()) return;
   const box = $('greet');
-  box.textContent = text; box.hidden = false;
+  if (showing && !$('say').hidden) notes.unshift(showing);
+  box.textContent = text; box.hidden = false; nextNote();
   box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
   effects.play('balloons'); effects.play('confetti');
-  clearTimeout(greetTimer); greetTimer = setTimeout(() => { box.hidden = true; }, 7000);
+  clearTimeout(greetTimer); greetTimer = setTimeout(() => { box.hidden = true; nextNote(); }, 7000);
 }
 // Ảnh của bạn, hiện vài giây cùng với tiếng.
 let ownTimer = null;
@@ -335,7 +346,7 @@ const roleOf = (side) => (side === 2 ? 2 : duel.flip ? 1 - side : side);
 function showDuel() {
   const at = $('final').hidden && duel ? duel : null, box = $('duel');
   box.hidden = !at || $('info').hidden;
-  $('info').classList.toggle('duel', !box.hidden);
+  $('info').classList.toggle('duel', !box.hidden); $('info').classList.toggle('turns', !!at?.singing);
   if (!at) { $('turn').hidden = true; shownSide = null; return; }
   const t = kind === 'youtube' ? player?.getCurrentTime?.() || 0 : video.currentTime, side = sideAt(t), [left, mid, right] = box.children;
   [left, right].forEach((e, i) => {
@@ -427,6 +438,7 @@ kara.onCommand((cmd) => {
   if (cmd.name === 'duel-live') { liveSides = cmd.scores; showDuel(); }
   if (cmd.name === 'recording') $('rec').hidden = !cmd.on;
   if (cmd.name === 'options') { effects.setVolume(cmd.fxVolume / 100); lane.options(cmd); setTicker(cmd.ticker || ''); setMood(cmd.mood); setLag((cmd.lag || 0) / 1000); if ((cmd.speaker || '') !== speaker) pickSpeaker(cmd.speaker || ''); }
+  if (cmd.name === 'light') video.style.filter = cmd.on ? 'brightness(1.0001)' : ''; // khung xem lại thôi chép hình thì trình duyệt đưa video sang lớp phủ riêng, lớp đó hụt hình khi có hiệu ứng vẽ đè (đo trên Intel UHD 630: bỏ 280 hình trong 14 giây, có bộ lọc này thì còn 10)
   if (cmd.name === 'rate' && kind === 'file') { rate = cmd.value / 100; video.playbackRate = beat.playbackRate = singer.playbackRate = rate; }
   if (cmd.name === 'trim') { trimGoal = cmd.value; if (cmd.now) trim = trimGoal; setVolumes(); }
   if (cmd.name === 'greet') greet(cmd.text);

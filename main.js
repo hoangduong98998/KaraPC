@@ -1,4 +1,4 @@
-const { app, BaseWindow, WebContentsView, ipcMain, screen, dialog, shell, session, nativeTheme, clipboard } = require('electron');
+const { app, BaseWindow, WebContentsView, ipcMain, screen, dialog, shell, session, nativeTheme, clipboard, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -7,6 +7,9 @@ const { parseLink } = require('./lib/links');
 const { createTools } = require('./lib/tools');
 const { createDownloader } = require('./lib/downloader');
 const { createBackdrop } = require('./lib/backdrop');
+const { createStrain } = require('./lib/strain');
+const { createAwake } = require('./lib/awake');
+const { chooseCard, cardInUse } = require('./lib/graphics');
 const { createAdvice, createSearch, createSuggest, KINDS } = require('./lib/search');
 const { createQueue } = require('./lib/queue');
 const { pair, both, chose } = require('./lib/people');
@@ -66,8 +69,9 @@ const RESULT_FILE = path.join(RESULT_DIR, 'ket-qua-thu.json');
 const UPDATE_FROM = (process.env.KARA_APPDATA && process.env.KARA_CAP_NHAT) || ''; // máy chủ giả để thử phần tự cập nhật, chỉ có tác dụng khi đang thử
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
+chooseCard({ app, dir: app.getPath('userData'), version: about.version, onLog: (...a) => log(...a) });
 
-let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, hearing, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater, backdrop;
+let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, hearing, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater, backdrop, strain, awake;
 let turn = 0; // tăng mỗi lần đổi bài, để kết quả của bài cũ đến muộn không chen vào
 let nextTimer = null;
 let leaving = false; // Windows đang tắt máy hoặc đăng xuất: không cài lúc này, kẻo bị ngắt giữa chừng
@@ -311,8 +315,19 @@ function fitScreen() {
   if (!same()) { stageWin.setFullScreen(false); stageWin.setBounds(d.bounds); stageWin.setBounds(d.bounds); stageWin.setFullScreen(true); }
   clearStageDisplay(readDisplays(), { id: d.id });
   placeStage();
+  strain.begin(screenMode());
   log('màn hình đổi chế độ', { size: d.size, scale: d.scaleFactor, hz: d.displayFrequency, was, now: stageWin.getBounds(), fits: same() });
 }
+
+// Màn hình đang chiếu chạy ở chế độ nào, để nhớ chế độ nào từng làm máy này đuối sức.
+function screenMode() {
+  const d = state.mode === 'extend' && state.stageDisplay !== null && screen.getAllDisplays().find((x) => x.id === state.stageDisplay);
+  return d ? `${Math.round(d.size.width * d.scaleFactor)}x${Math.round(d.size.height * d.scaleFactor)}@${Math.round(d.displayFrequency)}` : '';
+}
+
+// Khác 0: khung xem lại ở bảng điều khiển tự phát file của bài thay vì chép hình từ màn chiếu. Số này đổi khi mở file khác.
+let opened = 0;
+const lightNow = () => (strain.easy() && loaded?.type === 'file' ? opened : 0);
 
 // Cửa sổ điều khiển nằm trên màn hình sắp chiếu thì chuyển sang màn hình còn lại.
 function clearStageDisplay(displays, target) {
@@ -405,7 +420,8 @@ async function setMode(mode, reason = 'người dùng') {
     returnHome();
   }
   placeStage();
-  pushState(displayState());
+  strain.begin(screenMode());
+  pushState({ ...displayState(), light: lightNow() });
 
   // Windows hoặc chương trình sắp xếp cửa sổ có thể kéo bảng điều khiển về chỗ cũ, khi đó nó bị hình chiếu che mất: dời lại.
   let again = 0;
@@ -436,7 +452,8 @@ async function setMode(mode, reason = 'người dùng') {
 function load(item, song, extra = {}, again = false) {
   const split = canSplit(song) && song.noVoice && item.type === 'file' && !item.beat && splitter.cached(library.keyOf(song));
   if (split) Object.assign(item, splitSound(split), { notes: split.notes });
-  loaded = item;
+  loaded = item; opened++;
+  strain.begin(screenMode());
   splitter.use(item.beat ? library.keyOf(song) : null);
   splitter.lead(library.keyOf(song));
   status = { state: 'loading', time: 0, duration: 0 };
@@ -450,7 +467,7 @@ function load(item, song, extra = {}, again = false) {
   if (again && state.rate !== 100) toStage({ name: 'rate', value: state.rate });
   now.noVoice = !!(song.noVoice || item.voice);
   owed = item.type === 'file' && !item.notes && wantsGuide(song) && !partner.cached(library.keyOf(song), 'not') ? turn : 0;
-  const patch = { now, key: 0, ...(!again && { rate: 100 }), voice: item.voice ? settings.voiceLevel : null, download: null, message: '', ...extra };
+  const patch = { now, light: lightNow(), key: 0, ...(!again && { rate: 100 }), voice: item.voice ? settings.voiceLevel : null, download: null, message: '', ...extra };
   if (again) pushState(patch); else { turnSession(); library.sung(song); if (louds.has(library.keyOf(song))) library.setLoudness(song, louds.get(library.keyOf(song))); if (item.type === 'file') shelf.touch(library.keyOf(song)); newRound({ ...patch, videos: shelf.summary() }); }
   sendInfo();
   hearMusic(song);
@@ -568,7 +585,7 @@ function stopCurrent() {
   duel.leave();
   const old = state.now;
   state.now = null;
-  loaded = null;
+  loaded = null; state.light = 0;
   splitter.use(null);
   splitter.lead(null);
   status = { state: 'idle', time: 0, duration: 0 };
@@ -840,7 +857,7 @@ const ACTIONS = {
     if (!item) throw new Error(tr('Bài này không còn trong danh sách.'));
     if (from?.host === false && item.phone !== from.phone) throw new Error(tr('Bạn chỉ sửa được bài do bạn chọn.'));
     if (now) Object.assign(now, pair(by, by2));
-    if (now && !duel.on() && recordings.active()) recordings.name(recordings.active(), now.by, now.by2); // đang thi thì bản thu mang tên hai bên
+    if (now && !duel.singing() && recordings.active()) recordings.name(recordings.active(), now.by, now.by2); // đang thi thì bản thu mang tên hai bên
     queue.sing(+qid, by, by2);
   },
   move: ({ qid, step }) => { queue.move(+qid, +step); },
@@ -916,6 +933,7 @@ function act(cmd, from = null) {
   const name = String(cmd?.name);
   if (!Object.hasOwn(ACTIONS, name) || (from && !PHONE.has(name))) throw new Error(tr('Không có lệnh này.'));
   if (from && !from.host && !GUEST.has(name)) throw new Error(tr('Chỉ chủ phòng làm được việc này. Nhập mã PIN ở mục Điều khiển.'));
+  awake.used();
   return ACTIONS[name](cmd, from) ?? {};
 }
 
@@ -965,6 +983,7 @@ function dressWindow() {
 function openStores(dir, { test = null, onProgress = () => {} } = {}) {
   downloader = createDownloader({ dir, tools, onProgress, onLog: log, resolve: test?.fakeResolve });
   splitter = createSplitter({ dir, tools, getChoice: () => settings.splitWith, setChoice: (splitWith) => saveSettings({ splitWith }), onProgress: () => onProgress({ step: 'split' }), onLog: log });
+  splitter.slow(!!strain?.easy());
   const rank = (key) => { const i = [state.now, ...queue.list()].findIndex((x) => x && library.keyOf(x) === key); return i < 0 ? 999 : i; };
   partner = createPartner({ dir, tools, search, splitter, rate: RATE, clock: (key) => (state.now && library.keyOf(state.now) === key ? status.time : 0), rank, onChange: () => pushState(), onLog: log });
   converter = createConverter({ dir, tools, onProgress: () => onProgress({ step: 'convert' }), onLog: log });
@@ -1154,12 +1173,13 @@ function registerIpc() {
     if (!updater.pending()) throw new Error(tr('Bản mới chưa tải xong.'));
     comeBack = true; setTimeout(() => win.close(), 50);
   });
-  handle('copy-details', () => { clipboard.writeText([`KaraPC ${about.version}`, `Windows ${process.getSystemVersion()}`, `Electron ${process.versions.electron}`, tr`CPU ${os.cpus()[0]?.model.trim()}, ${os.cpus().length} luồng, RAM ${Math.round(os.totalmem() / 2 ** 30)} GB`, tr`Tách giọng bằng ${settings.splitWith || tr('chưa dùng')}`].join('\n')); });
+  handle('copy-details', () => { clipboard.writeText([`KaraPC ${about.version}`, `Windows ${process.getSystemVersion()}`, `Electron ${process.versions.electron}`, tr`CPU ${os.cpus()[0]?.model.trim()}, ${os.cpus().length} luồng, RAM ${Math.round(os.totalmem() / 2 ** 30)} GB`, tr`Card đang vẽ: ${results.card || tr('chưa rõ')}`, tr`Tách giọng bằng ${settings.splitWith || tr('chưa dùng')}`].join('\n')); });
   handle('act', (cmd) => act(cmd));
   // Cho bảng điều khiển xem lại hình đang chiếu. Mã này chỉ bảng điều khiển dùng được và hết hạn sau 10 giây.
   // Trình duyệt chỉ cho xin nghe lại nhạc ngay sau một lần bấm, mà bản thu thì tự bắt đầu theo bài.
   handle('record-source', () => control.webContents.executeJavaScript('0', true).then(() => {}));
-  handle('mirror-source', () => ({ id: stage.webContents.getMediaSourceId(control.webContents) }));
+  // light: chỉ cần file của bài đang hát.
+  handle('mirror-source', (light) => (light ? { item: loaded?.type === 'file' ? { url: loaded.url, live: loaded.live } : null } : { id: stage.webContents.getMediaSourceId(control.webContents) }));
   handle('play-direct', () => { if (state.now?.type === 'youtube' && !state.now.url && state.download && !held) { const song = state.now; turn++; official(song, ''); } });
   handle('remove-videos', async (keys) => {
     const want = [].concat(keys).map(String), using = [state.now, ...queue.list()].filter(Boolean).map(library.keyOf);
@@ -1225,6 +1245,7 @@ let phoneTick = 0;
 function onStageStatus(s) {
   if (s.wall) { results.tests.wall = s.wall; log('video nền', s.wall); return; }
   if (s.turn !== turn) return; // tin của bài trước đến muộn
+  if (s.smooth) return strain.mode() === screenMode() ? strain.sample(s.smooth) : screenChanged(); // chỉ đổi tần số quét thì Windows không báo gì, nên tự so
   if (s.stuck !== undefined) return log('hình bị kẹt, đã tua nhẹ', { time: s.stuck });
   if (s.error) {
     log('lỗi phát', { code: s.error, type: loaded && loaded.type, refererMode });
@@ -1265,6 +1286,7 @@ async function showAll() {
   sendOptions();
   sendInfo();
   toStage({ name: 'duel', duel: duel.view() });
+  toStage({ name: 'light', on: strain.easy() }); // có thể đã nhẹ tay từ trước khi trang này mở
   toStage({ name: 'idle', turn });
 }
 // Đổi ngôn ngữ: mở lại hai trang bằng tiếng mới, trang trên điện thoại tự mở lại khi thấy ngôn ngữ đã khác.
@@ -1322,6 +1344,10 @@ app.whenReady().then(async () => {
   setInterval(() => { if (state.store.moving === null) tidyVideos(); recordings.sweep(); if (!state.now) turnSession(); }, 5 * 60 * 1000);
   updater = createUpdater({ dir: path.join(dir, 'cap-nhat'), latest: (o) => latest({ ...o, from: UPDATE_FROM }), canInstall: app.isPackaged && process.platform === 'win32', busy: () => status.state === 'playing' || !!state.download || queue.list().length > 0, onChange: (update) => pushState({ update }), onLog: log });
   updater.tidy();
+  awake = createAwake({ blocker: powerSaveBlocker, playing: () => status.state === 'playing', projecting: () => state.mode === 'extend' && state.stageDisplay !== null });
+  setInterval(() => awake.check(), 15 * 1000);
+  cardInUse(app).then((card) => { results.card = card.name; log('card đang vẽ', card); }, () => {});
+  strain = createStrain({ weak: settings.weak, card: () => results.card || '', onWeak: (weak) => saveSettings({ weak: weak.slice(-20) }), onChange: (easy, why) => { log(easy ? 'việc ngầm nhường cho màn chiếu' : 'việc ngầm chạy lại như thường', { why, screen: screenMode() }); partner.slow(easy); splitter.slow(easy); toStage({ name: 'light', on: easy }); pushState({ light: lightNow() }); } });
   if (!test || test.backdrop) backdrop = createBackdrop({ dir: path.join(dir, 'video-nen'), tools, busy: () => !downloader.idle(), onChange: (id) => { if (id === settings.wall) showWall(id); }, onLog: log });
   // Chuẩn bị công cụ ngay khi mở phần mềm để bài đầu tiên không phải chờ.
   if (!test?.offline) tools.ensure().then(() => tools.yt(['--version'])).catch((e) => log('chưa chuẩn bị được công cụ', { message: e.message }));
@@ -1388,7 +1414,7 @@ app.whenReady().then(async () => {
     const before = new Set(shelf.list().map((x) => x.key));
     // Xong thì xóa các bài do tự kiểm tra tải về, để mục Đã tải chỉ có bài của bạn.
     const clean = async () => { stopCurrent(); for (const i of [...queue.list()]) queue.remove(i.qid); splitter.stopAll(); await wait(800); log('dọn bài của tự kiểm tra', shelf.remove(shelf.list().map((x) => x.key).filter((k) => !before.has(k)))); };
-    test.run({ win, tools, folder, converter, restore, backup, sounds, toStage, act, openList, remote, state, results, queue, stage, control, downloader, library, splitter, shelf, partner, recordings, duel, search, addSong, setMode, moveStore, load, official, save, status: () => status, loaded: () => loaded, settings, readDisplays, backdrop, server, wait })
+    test.run({ win, tools, folder, converter, restore, backup, sounds, toStage, act, openList, remote, state, results, queue, stage, control, downloader, library, splitter, shelf, partner, recordings, duel, search, addSong, setMode, moveStore, load, official, save, status: () => status, loaded: () => loaded, settings, readDisplays, backdrop, server, strain, wait })
       .catch((e) => { results.tests.loi = e.stack; save(); console.log(e.stack); return false; }).then(async (ok) => { await clean().catch((e) => log('chưa dọn được bài của tự kiểm tra', { message: e.message })); process.exitCode = ok ? 0 : 1; app.exit(process.exitCode); });
   }
 });

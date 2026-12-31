@@ -2,6 +2,18 @@
 
 Mỗi mục là phần giới thiệu của một bản trên trang phát hành. Muốn ra bản mới: thêm một mục ở trên cùng, đổi `version` trong `package.json` cho khớp rồi đưa lên nhánh `main`. GitHub tự chạy thử, đóng gói và đăng bộ cài.
 
+## 1.6.1
+
+- **Tự chọn card đồ họa mạnh:** máy có hai card thì phần mềm vẽ bằng card mạnh hơn. Trên máy thử có Intel UHD 630 và GTX 1050 cắm TV 4K, pháo hoa không còn làm hình khựng. Card đó mà gặp lỗi thì lần mở sau để Windows tự chọn.
+- **Tự nhẹ tay khi máy đuối:** hình trên TV bị bỏ nhiều thì việc chạy ngầm chậm lại và khung xem lại ở bảng điều khiển đổi sang cách nhẹ hơn. Hết khựng thì trở lại như cũ. Phần mềm nhớ độ phân giải và tần số quét nào từng làm máy đuối để nhẹ tay ngay từ đầu bài.
+- Chỉ đổi tần số quét của TV trong lúc đang chiếu thì phần mềm cũng tự nhận ra.
+- **Không tự khóa máy lúc đang hát:** mọi người chọn bài bằng điện thoại, không ai động vào chuột, nên Windows tưởng máy bỏ không rồi tắt màn hình. Giờ phần mềm giữ màn hình sáng khi đang hát, và thêm một giờ sau lần dùng cuối nếu vẫn đang chiếu.
+- Lời chúc to không còn che mã QR. Lời nhắn và lời báo tới lượt không còn che thanh nốt.
+- Khi thi hát, tên bài dài hiện thành hai dòng thay vì bị cắt ngắn.
+- Đang có lời chúc to thì lời nhắn từ điện thoại đợi tới lượt, không xếp chồng xuống lời bài hát.
+- Ghi tên hai người hát: sửa tên bài đang hát thì người ghi nhầm không còn bị tính một lượt khi **Xoay vòng**. Tên gợi ý xếp theo người hát gần đây nhất. Bấm micro trên điện thoại không còn làm tên người hát cùng cũ hiện lại.
+- **Chép thông tin để báo lỗi** ghi thêm tên card đồ họa đang vẽ.
+
 ## 1.6.0
 
 - **Bấm vào hình là chọn bài:** không cần bấm đúng dấu cộng nữa, trên cả máy tính và điện thoại. Trên điện thoại, vuốt để cuộn, giữ lâu hoặc chạm để dừng trang đang trôi thì không tính là chọn.

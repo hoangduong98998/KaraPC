@@ -22,7 +22,7 @@ export function createSingers({ save, typing = false }) {
     [one.value, two.value] = [list[0] || '', list[1] || '']; paint();
   }
   form.onsubmit = async (e) => { e.preventDefault(); note.textContent = await save(song, one.value.trim(), two.value.trim()) || ''; if (!note.textContent) box.close(); };
-  box.onclick = (e) => { if (e.target === box) box.close(); }; // bấm ra ngoài hộp
+  box.onclick = (e) => { const r = box.getBoundingClientRect(); if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) box.close(); }; // bấm ra ngoài hộp
   return {
     // known: các tên đã dùng, để bấm chọn thay vì gõ lại.
     open(s, known = []) {

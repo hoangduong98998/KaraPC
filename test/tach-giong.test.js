@@ -9,13 +9,14 @@ const { createSplitter } = require('../lib/split');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function setup({ slow = 40 } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tach-')), order = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tach-')), order = [], pace = [];
   const tools = { tools: dir, ensure: async () => {}, ffmpeg: () => 'ffmpeg', fetchTo: async (_u, to) => fs.writeFileSync(to, ''), untar: async () => {}, runFfmpeg: async (args) => { await wait(slow); fs.writeFileSync(args.at(-1), 'nén'); }, pcm: async () => new Float32Array(8), yt: async () => {} };
   // Mỗi việc báo có đoạn đầu ở nửa chừng rồi xong. Bị bảo dừng thì vẫn kịp báo thêm một đoạn rồi mới dừng.
   const worker = () => {
     const c = new EventEmitter(); let timers = [];
     Object.assign(c, { connected: true, kill() { timers.forEach(clearTimeout); c.connected = false; c.emit('exit'); }, send(m) {
       if (m.halt) { timers.forEach(clearTimeout); setTimeout(() => { if (m.late !== false) c.emit('message', { ready: [0, 10], total: 100 }); c.emit('message', { halted: true }); }, 3); return; }
+      if (m.slow !== undefined) pace.push([m.file || 'đang làm', !!m.slow]);
       if (!m.file) return;
       order.push(m.file);
       for (const f of [m.music, m.voice, m.notes]) if (f) fs.writeFileSync(f, f === m.notes ? '[]' : 'wav');
@@ -23,7 +24,7 @@ function setup({ slow = 40 } = {}) {
     } });
     return c;
   };
-  return { dir, order, tools, splitter: createSplitter({ dir, tools, worker }) };
+  return { dir, order, pace, tools, splitter: createSplitter({ dir, tools, worker }) };
 }
 test('bài đang hát chen ngang được cả việc ưu tiên của bài trước', async () => {
   const s = setup(), k = s.splitter.notes('K', 'k', { first: true });
@@ -81,4 +82,11 @@ test('bài tách từ bản cũ: tắt giữa lúc tách lại thì không coi f
   assert.strictEqual(again().cached('A'), null, 'mở lại phần mềm lúc này');
   assert.ok(!fs.existsSync(path.join(dir, 'A.nhac.wav')), 'file dở được dọn');
   await done.catch(() => {});
+});
+test('máy đuối sức: việc làm sẵn thì chậm lại, người hát đang chờ thì vẫn làm nhanh', async () => {
+  const s = setup(); s.splitter.slow(true);
+  const next = s.splitter.get('B', 'b'); await wait(10); assert.deepStrictEqual(s.pace, [['b', true]]);
+  s.splitter.get('B', 'b', { first: true }); assert.deepStrictEqual(s.pace.at(-1), ['đang làm', false]); await next; // bài đó tới lượt hát
+  await s.splitter.get('A', 'a', { first: true }); assert.deepStrictEqual(s.pace.at(-1), ['a', false]);
+  await s.splitter.notes('A', 'n', { first: true }); assert.deepStrictEqual(s.pace.at(-1), ['n', true]);
 });
