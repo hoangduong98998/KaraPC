@@ -7,9 +7,9 @@ export function createEffects(canvas) {
   let bits = [], running = false, last = 0, later = [];
 
   // ---------- Hình ----------
-  // TV 4K phóng 300% chỉ còn 1280 điểm bề ngang, vẽ đúng chừng đó thì hình bị nhòe. Vẽ nét nhất là Full HD, hơn nữa thì máy yếu bị giật.
+  // Vẽ nét nhất là Full HD. Màn hình to hơn 2560 điểm ảnh thì card đồ họa đã phải làm nhiều việc rồi, nên chỉ vẽ 1280 điểm: đo trên TV 4K với card Intel, vẽ Full HD làm video khựng cả giây.
   function fit() {
-    const r = Math.min(devicePixelRatio, 1920 / canvas.clientWidth), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
+    const real = canvas.clientWidth * devicePixelRatio, r = Math.min(real, real > 2560 ? 1280 : 1920) / canvas.clientWidth, w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
     if (canvas.clientWidth && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
   }
   function start() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); } }

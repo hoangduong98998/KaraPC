@@ -8,7 +8,7 @@ Mỗi mục là phần giới thiệu của một bản trên trang phát hành.
 - **Bớt giật lúc đang hát trên TV 4K:** việc đọc lời trong hình, chạy ngầm mỗi khi vào bài mới, giờ dùng ít sức máy hơn nhiều. Trước đây việc này làm màn hình chiếu bị khựng trong nửa phút đầu bài.
 - **Nhắc khi TV chạy chậm:** TV đang ở dưới 45 Hz thì thẻ **Cài đặt**, mục **Màn hình ngoài** có lời nhắc và nút mở cài đặt màn hình của Windows để chọn 60 Hz.
 - Đổi độ phân giải, tỉ lệ phóng hay tần số quét của TV trong lúc đang chiếu thì hình tự đặt lại cho kín màn hình.
-- Pháo hoa, bóng bay và các hiệu ứng khác nét hơn trên TV 4K.
+- Hình bị kẹt giữa bài dù video đã tải về máy thì phần mềm tự cho chạy tiếp sau vài giây.
 - Lời nhắn từ điện thoại không còn đè lên lời chúc to.
 - Xóa một bài trong lúc phần mềm còn đang tìm bản đối chứng của bài đó thì không còn sót lại phần tiếng vài MB.
 
