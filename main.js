@@ -1347,7 +1347,7 @@ app.whenReady().then(async () => {
   awake = createAwake({ blocker: powerSaveBlocker, playing: () => status.state === 'playing', projecting: () => state.mode === 'extend' && state.stageDisplay !== null });
   setInterval(() => awake.check(), 15 * 1000);
   cardInUse(app).then((card) => { results.card = card.name; log('card đang vẽ', card); }, () => {});
-  strain = createStrain({ weak: settings.weak, onWeak: (weak) => saveSettings({ weak: weak.slice(-20) }), onChange: (easy, why) => { log(easy ? 'việc ngầm nhường cho màn chiếu' : 'việc ngầm chạy lại như thường', { why, screen: screenMode() }); partner.slow(easy); splitter.slow(easy); toStage({ name: 'light', on: easy }); pushState({ light: lightNow() }); } });
+  strain = createStrain({ weak: settings.weak, card: () => results.card || '', onWeak: (weak) => saveSettings({ weak: weak.slice(-20) }), onChange: (easy, why) => { log(easy ? 'việc ngầm nhường cho màn chiếu' : 'việc ngầm chạy lại như thường', { why, screen: screenMode() }); partner.slow(easy); splitter.slow(easy); toStage({ name: 'light', on: easy }); pushState({ light: lightNow() }); } });
   if (!test || test.backdrop) backdrop = createBackdrop({ dir: path.join(dir, 'video-nen'), tools, busy: () => !downloader.idle(), onChange: (id) => { if (id === settings.wall) showWall(id); }, onLog: log });
   // Chuẩn bị công cụ ngay khi mở phần mềm để bài đầu tiên không phải chờ.
   if (!test?.offline) tools.ensure().then(() => tools.yt(['--version'])).catch((e) => log('chưa chuẩn bị được công cụ', { message: e.message }));
