@@ -5,6 +5,7 @@ Mỗi mục là phần giới thiệu của một bản trên trang phát hành.
 ## 1.5.1
 
 - **Video nền phát từ máy, không phát qua mạng nữa:** mười phút đầu của video được tải sẵn về máy, tối đa 300 MB, rồi phát lặp lại. Mạng chậm không còn làm hình khựng, và không còn tên kênh hay các nút của YouTube trên màn hình chiếu. Video hiện ngay thay vì phải đợi khoảng 5 giây.
+- **Bớt giật lúc đang hát trên TV 4K:** việc đọc lời trong hình, chạy ngầm mỗi khi vào bài mới, giờ dùng ít sức máy hơn nhiều. Trước đây việc này làm màn hình chiếu bị khựng trong nửa phút đầu bài.
 - **Nhắc khi TV chạy chậm:** TV đang ở dưới 45 Hz thì thẻ **Cài đặt**, mục **Màn hình ngoài** có lời nhắc và nút mở cài đặt màn hình của Windows để chọn 60 Hz.
 - Đổi độ phân giải, tỉ lệ phóng hay tần số quét của TV trong lúc đang chiếu thì hình tự đặt lại cho kín màn hình.
 - Pháo hoa, bóng bay và các hiệu ứng khác nét hơn trên TV 4K.
