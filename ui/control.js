@@ -709,7 +709,7 @@ function tell(whole = false) {
 setInterval(tell, 500, false);
 
 // Khi chiếu ra màn hình ngoài, khung hình ở đây phát lại đúng những gì đang chiếu.
-let mirrorTurn = 0, mirroring = false;
+let mirrorTurn = 0, mirroring = false, mirrorSize = { maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 };
 function showMirror(on) {
   if (on === mirroring) return;
   mirroring = on;
@@ -723,7 +723,7 @@ function showMirror(on) {
     let stream;
     try {
       const { id } = await kara.mirrorSource();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 } } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, ...mirrorSize } } });
     } catch { if (tries) setTimeout(start, 1000, tries - 1); return; } // không lấy được hình thì còn dòng chữ báo đang chiếu
     if (mine !== mirrorTurn) { for (const t of stream.getTracks()) t.stop(); return; }
     stream.getVideoTracks()[0].onended = () => setTimeout(start, 500, 3);
@@ -1032,6 +1032,6 @@ async function measure({ quietSeconds = 5, singSeconds = 8 } = {}) {
   $('measure').disabled = false;
 }
 $('measure').onclick = () => measure();
-window.__test = { tapes, recorder, sideAt, sides: () => sides, mirror: showMirror, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
+window.__test = { tapes, recorder, sideAt, sides: () => sides, mirror: (on, size) => { if (size) mirrorSize = size; showMirror(false); showMirror(on); }, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
 
 setupAudio();

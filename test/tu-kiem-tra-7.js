@@ -13,7 +13,7 @@ const gpuLoad = () => new Promise((ok) => {
 });
 // Chạy trong trang có thẻ video: đếm hình thật sự được đưa lên màn hình trong 15 giây.
 const COUNT = `new Promise((ok) => {
-  const v = document.querySelector('#wall video') || document.querySelector('video'); if (!v) return ok(null);
+  const v = document.querySelector('#wall.on video') || document.querySelector('video'); if (!v) return ok(null);
   const q0 = v.getVideoPlaybackQuality(), t0 = v.currentTime, from = performance.now(), gaps = []; let last = 0, shown = 0, p0 = null;
   const step = (_n, m) => { p0 ??= m.presentedFrames; shown = m.presentedFrames - p0; if (last) gaps.push(m.expectedDisplayTime - last); last = m.expectedDisplayTime; if (performance.now() - from < 15000) v.requestVideoFrameCallback(step); };
   v.requestVideoFrameCallback(step);
@@ -22,13 +22,26 @@ const COUNT = `new Promise((ok) => {
 })`;
 const RAF = `new Promise((ok) => { let n = 0; const from = performance.now(); (function tick() { n++; const s = (performance.now() - from) / 1000; if (s > 12) ok(+(n / s).toFixed(1)); else requestAnimationFrame(tick); })(); })`;
 module.exports = async function run(k) {
-  const { stage, control, results, wait, toStage, settings, setMode, backdrop, server, state } = k, t = results.tests, onStage = (code) => stage.webContents.executeJavaScript(code);
+  const { stage, control, results, wait, toStage, settings, setMode, backdrop, server, state, act, status } = k, t = results.tests, onStage = (code) => stage.webContents.executeJavaScript(code);
   const until = async (fn, ms) => { const from = Date.now(); while (Date.now() - from < ms) { if (await fn()) return +((Date.now() - from) / 1000).toFixed(1) || 0.1; await wait(200); } return false; };
   const wall = () => onStage('__test.wall()'), rows = t.wallTv = { displays: screen.getAllDisplays().map((d) => ({ label: d.label, size: d.size, scale: d.scaleFactor, hz: d.displayFrequency })), rows: [] };
   stage.webContents.setAudioMuted(true);
   await setMode('extend');
   rows.stage = { ...await onStage('({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio })'), external: state.stageDisplay !== null };
   const id = settings.wall, only = (process.argv.find((a) => a.startsWith('--selftest-chi=')) || '').slice(15);
+  // --selftest-bai=<mã video>: đo lúc đang hát bài đó, với nhiều cỡ và nhịp của khung xem lại.
+  const songId = (process.argv.find((a) => a.startsWith('--selftest-bai=')) || '').slice(15);
+  if (songId) {
+    act({ name: 'add', song: { type: 'youtube', id: songId, title: 'Bài để đo', channel: '', duration: 0 }, by: '' });
+    rows.playing = await until(() => state.now?.id === songId && status().state === 'playing' && status().time > 8, 180000);
+    for (const [w, h, fps] of [[1280, 720, 30], [0, 0, 0], [640, 360, 30], [640, 360, 15], [640, 360, 10], [320, 180, 10], [1280, 720, 30]]) {
+      const r = { name: fps ? `Đang hát, khung ${w}x${h} ${fps} hình` : 'Đang hát, không khung xem lại' }; rows.rows.push(r);
+      await control.webContents.executeJavaScript(fps ? `__test.mirror(true, { maxWidth: ${w}, maxHeight: ${h}, maxFrameRate: ${fps} })` : '__test.mirror(false)'); await wait(4000);
+      const [count, raf, gpu] = await Promise.all([onStage(COUNT), onStage(RAF), gpuLoad()]);
+      Object.assign(r, count, { screenFps: raf, gpu }); k.save(); console.log(JSON.stringify(r));
+    }
+    t.ok = !!rows.playing; results.finished = new Date().toISOString(); k.save(); return t.ok;
+  }
   backdrop.want(id);
   rows.download = await until(() => backdrop.file() !== null, 15 * 60 * 1000); rows.file = !!backdrop.file();
   const src = backdrop.file() ? server.addMedia(backdrop.file()) : false;
