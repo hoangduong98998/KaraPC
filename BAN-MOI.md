@@ -10,6 +10,8 @@ Mỗi mục là phần giới thiệu của một bản trên trang phát hành.
 - **Không tự khóa máy lúc đang hát:** mọi người chọn bài bằng điện thoại, không ai động vào chuột, nên Windows tưởng máy bỏ không rồi tắt màn hình. Giờ phần mềm giữ màn hình sáng khi đang hát, và thêm một giờ sau lần dùng cuối nếu vẫn đang chiếu.
 - Lời chúc to không còn che mã QR. Lời nhắn và lời báo tới lượt không còn che thanh nốt.
 - Khi thi hát, tên bài dài hiện thành hai dòng thay vì bị cắt ngắn.
+- Đang có lời chúc to thì lời nhắn từ điện thoại đợi tới lượt, không xếp chồng xuống lời bài hát.
+- Ghi tên hai người hát: sửa tên bài đang hát thì người ghi nhầm không còn bị tính một lượt khi **Xoay vòng**. Tên gợi ý xếp theo người hát gần đây nhất. Bấm micro trên điện thoại không còn làm tên người hát cùng cũ hiện lại.
 - **Chép thông tin để báo lỗi** ghi thêm tên card đồ họa đang vẽ.
 
 ## 1.6.0

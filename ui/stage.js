@@ -221,25 +221,29 @@ window.__test = { sound: () => ({ rate: video.playbackRate, beatRate: beat.playb
 const effects = createEffects($('fx'));
 const canDraw = () => kind !== 'youtube'; // không vẽ đè lên trình phát chính thức của YouTube
 const notes = [];
+let noteTimer = null, showing = null;
 function say(note) { if (notes.length < 6 && canDraw()) notes.push(note); if (notes.length && $('say').hidden) nextNote(); }
+// Đang có lời chúc to thì lời nhắn đợi, vì xếp chồng cả hai sẽ che tới lời bài hát.
 function nextNote() {
-  const note = notes.shift();
+  clearTimeout(noteTimer);
+  const note = showing = $('greet').hidden ? notes.shift() : null;
   $('say').hidden = !note;
   if (!note) return;
   $('say').querySelector('b').textContent = note.by;
   $('say').querySelector('span').textContent = note.text;
   $('say').style.animation = 'none'; void $('say').offsetWidth; $('say').style.animation = '';
-  setTimeout(nextNote, 6000);
+  noteTimer = setTimeout(nextNote, 6000);
 }
 // Lời chúc to giữa màn hình, kèm bóng bay và pháo giấy.
 let greetTimer = null;
 function greet(text) {
   if (!canDraw()) return;
   const box = $('greet');
-  box.textContent = text; box.hidden = false;
+  if (showing && !$('say').hidden) notes.unshift(showing);
+  box.textContent = text; box.hidden = false; nextNote();
   box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
   effects.play('balloons'); effects.play('confetti');
-  clearTimeout(greetTimer); greetTimer = setTimeout(() => { box.hidden = true; }, 7000);
+  clearTimeout(greetTimer); greetTimer = setTimeout(() => { box.hidden = true; nextNote(); }, 7000);
 }
 // Ảnh của bạn, hiện vài giây cùng với tiếng.
 let ownTimer = null;
@@ -342,7 +346,7 @@ const roleOf = (side) => (side === 2 ? 2 : duel.flip ? 1 - side : side);
 function showDuel() {
   const at = $('final').hidden && duel ? duel : null, box = $('duel');
   box.hidden = !at || $('info').hidden;
-  $('info').classList.toggle('duel', !box.hidden);
+  $('info').classList.toggle('duel', !box.hidden); $('info').classList.toggle('turns', !!at?.singing);
   if (!at) { $('turn').hidden = true; shownSide = null; return; }
   const t = kind === 'youtube' ? player?.getCurrentTime?.() || 0 : video.currentTime, side = sideAt(t), [left, mid, right] = box.children;
   [left, right].forEach((e, i) => {

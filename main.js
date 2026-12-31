@@ -857,7 +857,7 @@ const ACTIONS = {
     if (!item) throw new Error(tr('Bài này không còn trong danh sách.'));
     if (from?.host === false && item.phone !== from.phone) throw new Error(tr('Bạn chỉ sửa được bài do bạn chọn.'));
     if (now) Object.assign(now, pair(by, by2));
-    if (now && !duel.on() && recordings.active()) recordings.name(recordings.active(), now.by, now.by2); // đang thi thì bản thu mang tên hai bên
+    if (now && !duel.singing() && recordings.active()) recordings.name(recordings.active(), now.by, now.by2); // đang thi thì bản thu mang tên hai bên
     queue.sing(+qid, by, by2);
   },
   move: ({ qid, step }) => { queue.move(+qid, +step); },
@@ -983,6 +983,7 @@ function dressWindow() {
 function openStores(dir, { test = null, onProgress = () => {} } = {}) {
   downloader = createDownloader({ dir, tools, onProgress, onLog: log, resolve: test?.fakeResolve });
   splitter = createSplitter({ dir, tools, getChoice: () => settings.splitWith, setChoice: (splitWith) => saveSettings({ splitWith }), onProgress: () => onProgress({ step: 'split' }), onLog: log });
+  splitter.slow(!!strain?.easy());
   const rank = (key) => { const i = [state.now, ...queue.list()].findIndex((x) => x && library.keyOf(x) === key); return i < 0 ? 999 : i; };
   partner = createPartner({ dir, tools, search, splitter, rate: RATE, clock: (key) => (state.now && library.keyOf(state.now) === key ? status.time : 0), rank, onChange: () => pushState(), onLog: log });
   converter = createConverter({ dir, tools, onProgress: () => onProgress({ step: 'convert' }), onLog: log });
@@ -1285,6 +1286,7 @@ async function showAll() {
   sendOptions();
   sendInfo();
   toStage({ name: 'duel', duel: duel.view() });
+  toStage({ name: 'light', on: strain.easy() }); // có thể đã nhẹ tay từ trước khi trang này mở
   toStage({ name: 'idle', turn });
 }
 // Đổi ngôn ngữ: mở lại hai trang bằng tiếng mới, trang trên điện thoại tự mở lại khi thấy ngôn ngữ đã khác.

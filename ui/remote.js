@@ -116,7 +116,7 @@ function find(q) {
 }
 // Tìm bằng giọng nói. Trình duyệt chỉ mở micro cho trang https, nên lần đầu bấm thì chuyển sang trang https của máy tính. Khóa do máy tính tự tạo nên điện thoại cảnh báo, phải chỉ trước cho người dùng.
 const secureHome = () => `https://${location.hostname}:${state.secure}/`;
-const goSecure = () => { const bag = Object.fromEntries(['ten', 'cung', 'may', 'chu', 'bai', 'loai', 'nen'].map((k) => [k, store.get(k)]).filter(([, v]) => v)); location.href = `${secureHome()}#${code}&noi=${encodeURIComponent(JSON.stringify(bag))}`; };
+const goSecure = () => { const bag = Object.fromEntries(['ten', 'cung', 'may', 'chu', 'bai', 'loai', 'nen'].map((k) => [k, store.get(k)]).filter(([k, v]) => v || k === 'ten' || k === 'cung')); location.href = `${secureHome()}#${code}&noi=${encodeURIComponent(JSON.stringify(bag))}`; };
 let talk = null; // { stop } khi đang nghe
 $('talk').onclick = async () => {
   if (talk) return talk.stop();

@@ -507,7 +507,9 @@ $('nowStar').onclick = () => { if (state.now) act('favorite', { key: state.now.k
 const forWho = () => $('forWho').value.trim(), forBoth = () => ({ by: forWho(), by2: $('forMate').value.trim() }); // tên một hoặc hai người được chọn bài giúp, ghi cạnh bài
 // Ghi lại ai hát một bài đang chờ hoặc đang hát. Người vừa hát hiện trước trong các tên có sẵn.
 const singers = createSingers({ typing: true, save: async (s, by, by2) => (await kara.act('singers', { qid: s.qid, by, by2 })).error });
-const askWho = (s) => singers.open(s, [...new Set([...state.queue.flatMap((q) => [q.by, q.by2]), ...[...state.names].reverse()].filter(Boolean))].slice(0, 12));
+let whoByMouse = false;
+document.addEventListener('close', (e) => { if (e.target.id === 'whoDialog' && whoByMouse) document.activeElement?.blur(); }, true); // mở bằng chuột thì đóng xong bỏ chọn nút, để phím cách dừng nhạc chứ không mở lại hộp
+const askWho = (s) => { whoByMouse = byMouse; singers.open(s, [...new Set([...state.queue.flatMap((q) => [q.by, q.by2]), ...[...state.names].reverse()].filter(Boolean))].slice(0, 12)); };
 $('fair').onclick = () => kara.options({ fair: !state.options.fair });
 // Kéo một bài tới chỗ khác. Trong lúc kéo thì khoan vẽ lại danh sách.
 let lifted = null;
@@ -756,6 +758,7 @@ function showMirror(on, light = 0) {
     if (item.live) copying = playDash(video, item.live, () => {}); else video.src = item.url;
     const follow = () => {
       if (!video.readyState) return;
+      if (!video.videoWidth) { clearInterval(copyTimer); copying?.stop(); copying = null; video.removeAttribute('src'); return start(3); } // bài chỉ có tiếng thì không có hình để phát, chép màn chiếu như thường
       const rate = (state?.rate || 100) / 100, on = status.state === 'playing', goal = status.time + (on ? ((performance.now() - statusAt) / 1000) * rate : 0), off = goal - video.currentTime;
       if (Math.abs(off) > 0.5 && !video.seeking) video.currentTime = Math.max(0, goal);
       video.playbackRate = on ? rate * (1 + Math.max(-0.08, Math.min(0.08, off * 0.4))) : rate;
