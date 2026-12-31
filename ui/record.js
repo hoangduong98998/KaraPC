@@ -108,10 +108,10 @@ export function createRecordings(box, { drawQr, busy }) {
     if (k === key && !force || box.querySelector('.who:focus')) return; // đang gõ tên thì khoan vẽ lại
     key = k;
     box.replaceChildren(...list.map((r) => {
-      const who = el('input', { className: 'who', type: 'text', value: r.by || '', maxLength: 60, placeholder: tr('Tên người hát'), ariaLabel: tr`Tên người hát bản thu ${r.title}`, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }, onchange: (e) => { const v = e.target.value; kept.delete(r.id); setTimeout(() => kara.recordName(r.id, v)); }, onblur: () => setTimeout(draw) });
-      who.setAttribute('list', 'names');
+      const field = (value, placeholder, ariaLabel) => { const e = el('input', { className: 'who', type: 'text', value: value || '', maxLength: 60, placeholder, ariaLabel, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }, onchange: () => { const names = [one.value, two.value]; kept.delete(r.id); setTimeout(() => kara.recordName(r.id, ...names)); }, onblur: () => setTimeout(draw) }); e.setAttribute('list', 'names'); return e; };
+      const one = field(r.by, tr('Tên người hát'), tr`Tên người hát bản thu ${r.title}`), two = field(r.by2, tr('Hát cùng?'), tr`Tên người hát cùng bản thu ${r.title}`);
       const head = el('div', { className: 'line' },
-        el('button', { className: 'text', ariaExpanded: open === r.id, onclick: () => { pause(); open = open === r.id ? null : r.id; draw(); } }, el('b', { textContent: r.title, title: r.title }), el('span', { className: 'muted', textContent: [r.time, fmt(r.seconds), r.score != null && tr`${r.score} điểm`, r.saved && tr('đã lưu')].filter(Boolean).join(' · ') })), who,
+        el('button', { className: 'text', ariaExpanded: open === r.id, onclick: () => { pause(); open = open === r.id ? null : r.id; draw(); } }, el('b', { textContent: r.title, title: r.title }), el('span', { className: 'muted', textContent: [r.time, fmt(r.seconds), r.score != null && tr`${r.score} điểm`, r.saved && tr('đã lưu')].filter(Boolean).join(' · ') })), el('div', { className: 'pairs' }, one, two),
         el('button', { title: tr('Xóa bản thu'), ariaLabel: tr`Xóa bản thu ${r.title}`, onclick: () => { if (sound?.id === r.id) { pause(); sound = null; } kara.recordRemove(r.id); } }, icon('x')));
       return el('li', {}, head, ...(open === r.id ? [details(r)] : []));
     }));

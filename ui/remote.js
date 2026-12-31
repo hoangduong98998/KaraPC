@@ -1,6 +1,8 @@
 import { tr, views, lang } from './lang.js';
 import { dress, icon, setIcon } from './icons.js';
 import { createEnding } from './ending.js';
+import { onTap } from './tap.js';
+import { createSingers, whoButton } from './singers.js';
 const $ = (id) => document.getElementById(id);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -12,7 +14,7 @@ dress();
 // Vừa bấm micro ở trang http thì sang trang https và mang theo tên, mã máy: #mã&noi=...
 const [given, moved = ''] = location.hash.slice(1).split('&noi=');
 if (moved) { try { for (const [k, v] of Object.entries(JSON.parse(decodeURIComponent(moved)))) store.set(k, String(v)); } catch { /* thiếu thì hỏi lại tên */ } history.replaceState(null, '', `/#${given}`); }
-if (given) { store.set('ma', given); }
+if (given) { if (given !== store.get('ma') && !moved) store.set('cung', ''); store.set('ma', given); } // mã mới là buổi hát mới, người hát cùng lần trước không còn đúng
 const code = given || store.get('ma');
 let state = null;
 // Mỗi điện thoại có một mã riêng: để chỉ bỏ được một phiếu, và khách chỉ bỏ được bài do mình chọn.
@@ -32,15 +34,21 @@ const act = async (name, args) => { try { const r = await call('act', { ...args,
 const TABS = ['find', 'queue', 'control', 'cheer'];
 for (const id of TABS) $('tab-' + id).onclick = () => { for (const t of TABS) { $('view-' + t).hidden = t !== id; if (t === id) $('tab-' + t).setAttribute('aria-current', 'page'); else $('tab-' + t).removeAttribute('aria-current'); } scrollTo(0, 0); };
 
-// Tên chỉ hỏi một lần, sau đó thu lại thành một dòng.
+// Tên chỉ hỏi một lần, sau đó thu lại thành một dòng. Hát hai người thì ghi thêm tên người hát cùng, các bài chọn từ lúc đó mang cả hai tên.
 function showName(edit) {
-  const ten = store.get('ten');
+  const ten = store.get('ten'), cung = store.get('cung'), change = (id) => () => { showName(true); $(id).focus(); };
   $('nameBox').hidden = !!ten && !edit; $('hello').hidden = !$('nameBox').hidden;
-  $('hello').replaceChildren(tr`Chọn bài với tên ${ten}`, el('button', { textContent: tr('Đổi tên'), onclick: () => { showName(true); $('name').focus(); } }));
+  $('hello').replaceChildren(el('span', { textContent: cung ? tr`Chọn bài cho ${ten} và ${cung}` : tr`Chọn bài với tên ${ten}` }), el('button', { textContent: tr('Đổi tên'), onclick: change('name') }),
+    cung ? el('button', { textContent: tr('Hát một mình'), onclick: () => { store.set('cung', $('mate').value = ''); showName(); } }) : el('button', { textContent: tr('Thêm người hát cùng'), onclick: change('mate') }));
 }
-$('name').value = store.get('ten');
-$('name').oninput = (e) => store.set('ten', e.target.value.trim());
-$('name').onchange = () => showName();
+for (const [id, key] of [['name', 'ten'], ['mate', 'cung']]) {
+  $(id).value = store.get(key);
+  $(id).oninput = (e) => store.set(key, e.target.value.trim());
+  $(id).onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
+}
+// Đợi một chút rồi mới thu lại, để trang không xê dịch đúng lúc ngón tay đang bấm vào một bài.
+$('nameBox').addEventListener('focusout', () => setTimeout(() => { if (!$('nameBox').contains(document.activeElement)) showName(); }, 350));
+const forBoth = () => ({ by: $('name').value.trim(), by2: $('mate').value.trim() });
 showName();
 
 let asked = 0, list = null, kind = store.get('loai') || 'karaoke'; // list: danh sách đang mở
@@ -54,15 +62,20 @@ function showSongs(songs, empty) {
     const pick = s.key ? { key: s.key } : { song: s };
     const mark = el('button', { className: 'star', onclick: async () => { if (await act('favorite', { ...pick, on: !s.favorite })) star(mark, s.favorite = !s.favorite); } });
     star(mark, s.favorite); mark.classList.add('host');
-    const plus = el('button', { className: 'add primary', ariaLabel: tr`Thêm ${s.title}`, onclick: async () => {
+    // Bấm dấu cộng hay chạm vào hình đều là thêm bài.
+    const add = async () => {
+      if (plus.disabled) return;
       plus.disabled = true;
-      const r = await act('add', { ...pick, by: $('name').value.trim() });
-      if (r) { mine.add(r.qid); store.set('bai', [...mine].slice(-60).join()); queueKey = ''; show(state); setIcon(plus, 'check'); plus.classList.add('done'); setTimeout(() => { setIcon(plus, 'plus'); plus.classList.remove('done'); plus.disabled = false; }, 1500); } else plus.disabled = false;
-    } });
+      const r = await act('add', { ...pick, ...forBoth() });
+      if (r) { mine.add(r.qid); store.set('bai', [...mine].slice(-60).join()); queueKey = ''; show(state); setIcon(plus, 'check'); card.classList.add('done'); setTimeout(() => { setIcon(plus, 'plus'); card.classList.remove('done'); plus.disabled = false; }, 1500); } else plus.disabled = false;
+    };
+    const plus = el('button', { className: 'add primary', ariaLabel: tr`Thêm ${s.title}`, onclick: add });
     setIcon(plus, 'plus');
-    return el('li', {},
-      el('div', { className: 'shot' }, el('img', { src: s.id ? `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg` : '', alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: (e) => { e.target.style.visibility = 'hidden'; } }), ...(s.duration ? [el('span', { textContent: fmt(s.duration) })] : []), mark),
+    const shot = el('div', { className: 'shot' }, el('img', { src: s.id ? `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg` : '', alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: (e) => { e.target.style.visibility = 'hidden'; } }), ...(s.duration ? [el('span', { textContent: fmt(s.duration) })] : []), el('em', {}, icon('check'), tr('Đã thêm')), mark);
+    onTap(shot, add);
+    const card = el('li', {}, shot,
       el('div', { className: 'text' }, el('b', { textContent: s.title }), el('span', { textContent: s.times ? tr`Đã hát ${s.times} lần` : [s.channel, s.views ? views(s.views) : ''].filter(Boolean).join(' · ') })), plus);
+    return card;
   }));
 }
 // Hỏi máy tính một danh sách bài. Bỏ kết quả đến muộn khi người dùng đã bấm việc khác.
@@ -103,7 +116,7 @@ function find(q) {
 }
 // Tìm bằng giọng nói. Trình duyệt chỉ mở micro cho trang https, nên lần đầu bấm thì chuyển sang trang https của máy tính. Khóa do máy tính tự tạo nên điện thoại cảnh báo, phải chỉ trước cho người dùng.
 const secureHome = () => `https://${location.hostname}:${state.secure}/`;
-const goSecure = () => { const bag = Object.fromEntries(['ten', 'may', 'chu', 'bai', 'loai', 'nen'].map((k) => [k, store.get(k)]).filter(([, v]) => v)); location.href = `${secureHome()}#${code}&noi=${encodeURIComponent(JSON.stringify(bag))}`; };
+const goSecure = () => { const bag = Object.fromEntries(['ten', 'cung', 'may', 'chu', 'bai', 'loai', 'nen'].map((k) => [k, store.get(k)]).filter(([, v]) => v)); location.href = `${secureHome()}#${code}&noi=${encodeURIComponent(JSON.stringify(bag))}`; };
 let talk = null; // { stop } khi đang nghe
 $('talk').onclick = async () => {
   if (talk) return talk.stop();
@@ -186,7 +199,7 @@ function showLists() {
   $('note').textContent = all.length ? '' : tr('Chưa có danh sách nào. Tạo trên máy tính, ở mục Danh sách.');
   $('results').className = 'lists';
   $('results').replaceChildren(...all.map((l) => el('li', {}, el('button', { onclick: async () => { list = `list:${l.id}`; await load('library', { kind: list, text: '' }, '', tr('Danh sách này chưa có bài nào.')); } }, icon('list-music'), el('b', { textContent: l.name }), el('span', { textContent: tr`${l.count} bài` })),
-    el('button', { className: 'add primary', ariaLabel: tr`Thêm cả danh sách ${l.name}`, onclick: async () => { const r = await act('list-sing', { id: l.id, by: $('name').value.trim() }); if (r) $('note').textContent = tr`Đã thêm ${r.count} bài.`; } }, icon('plus')))));
+    el('button', { className: 'add primary', ariaLabel: tr`Thêm cả danh sách ${l.name}`, onclick: async () => { const r = await act('list-sing', { id: l.id, ...forBoth() }); if (r) $('note').textContent = tr`Đã thêm ${r.count} bài.`; } }, icon('plus')))));
   scrollTo(0, 0);
 }
 
@@ -229,6 +242,7 @@ for (const b of document.querySelectorAll('[data-who]')) b.onclick = () => act('
 $('greet').onsubmit = async (e) => { e.preventDefault(); if (await act('greet', { text: $('greetText').value })) $('greetText').value = ''; };
 
 // ---------- Chủ phòng và khách ----------
+const singers = createSingers({ save: async (q, by, by2) => { try { await call('act', { name: 'singers', qid: q.qid, by, by2 }); return ''; } catch (e) { return e.message; } } });
 const mine = new Set(store.get('bai').split(',').filter(Boolean).map(Number)); // các bài do điện thoại này chọn
 let host = true, guestMode = null, queueKey = '', boardKey = '', ownKey = '';
 async function checkHost() { try { host = (await call('host', {})).host; } catch { return; } if (!host) store.set('chu', ''); showHost(); }
@@ -263,16 +277,17 @@ function show(s) {
   document.querySelector('[data-list=folder]').hidden = !s.folder;
   $('mini').hidden = !s.now;
   $('now').textContent = s.now?.title || '';
-  $('nowBy').textContent = s.waiting ? (s.waiting === 'split' ? tr('Đang tách lời, vui lòng chờ') : tr('Đang chấm điểm, vui lòng chờ')) : s.opening ? tr('Đang mở bài') : s.now?.by ? tr`${s.now.by} chọn` : '';
+  $('nowBy').textContent = s.waiting ? (s.waiting === 'split' ? tr('Đang tách lời, vui lòng chờ') : tr('Đang chấm điểm, vui lòng chờ')) : s.opening ? tr('Đang mở bài') : s.now?.who || '';
   $('count').textContent = s.queue.length || '';
   $('empty').hidden = s.queue.length > 0;
   const key = JSON.stringify(s.queue);
   if (key !== queueKey) {
     queueKey = key;
+    const own = (q) => host || mine.has(q.qid), loaded = (q) => (q.type === 'file' ? '' : q.ready ? tr('Đã tải') : q.percent !== null ? tr`Đang tải ${q.percent}%` : tr('Chờ tải'));
     $('queue').replaceChildren(...s.queue.map((q, i) => el('li', {}, el('i', { textContent: i + 1 }),
-      el('div', {}, el('b', { textContent: q.title }), el('span', { textContent: [q.by && tr`${q.by} chọn`, q.type === 'file' ? '' : q.ready ? tr('Đã tải') : q.percent !== null ? tr`Đang tải ${q.percent}%` : tr('Chờ tải')].filter(Boolean).join(' · ') })),
+      el('div', {}, el('b', { textContent: q.title }), el('span', {}, own(q) ? whoButton(q, () => singers.open(q, state.names)) : q.who, loaded(q) && `${own(q) || q.who ? ' · ' : ''}${loaded(q)}`)),
       i && host ? el('button', { ariaLabel: tr`Hát trước: ${q.title}`, title: tr('Hát trước'), onclick: () => act('first', { qid: q.qid }) }, icon('arrow-up')) : el('i'),
-      host || mine.has(q.qid) ? el('button', { ariaLabel: tr`Bỏ ${q.title}`, title: tr('Bỏ'), onclick: () => act('remove', { qid: q.qid }) }, icon('x')) : el('i'))));
+      own(q) ? el('button', { ariaLabel: tr`Bỏ ${q.title}`, title: tr('Bỏ'), onclick: () => act('remove', { qid: q.qid }) }, icon('x')) : el('i'))));
   }
   $('voteBox').hidden = !s.duel;
   if (!s.duel) voted = null;

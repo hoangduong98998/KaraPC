@@ -8,6 +8,7 @@ const { createTools } = require('./lib/tools');
 const { createDownloader } = require('./lib/downloader');
 const { createAdvice, createSearch, createSuggest, KINDS } = require('./lib/search');
 const { createQueue } = require('./lib/queue');
+const { pair, both, chose } = require('./lib/people');
 const { createRemote, newToken } = require('./lib/remote');
 const { lanAddresses } = require('./lib/net');
 const { createLibrary, matches } = require('./lib/library');
@@ -115,12 +116,12 @@ function saveSettings(patch) {
 // ---------- Gửi trạng thái tới giao diện, màn hình chiếu và điện thoại ----------
 function songView(i) {
   const changing = i.type === 'file' ? converter?.progress(library.keyOf(i)) ?? null : null, cached = i.type === 'file' ? changing === null : !!downloader?.cached(i.id), split = splitView(i);
-  return { ...split, guide: guideText(i), noVoice: i.noVoice, qid: i.qid, type: i.type, id: i.id, title: i.title, channel: i.channel, duration: i.duration, by: i.by, favorite: library.isFavorite(i), ready: cached, percent: cached ? 100 : changing ?? downloader?.progress(i.id) ?? null, failed: !!i.failed };
+  return { ...split, guide: guideText(i), noVoice: i.noVoice, qid: i.qid, type: i.type, id: i.id, title: i.title, channel: i.channel, duration: i.duration, by: i.by, by2: i.by2, who: chose(i), favorite: library.isFavorite(i), ready: cached, percent: cached ? 100 : changing ?? downloader?.progress(i.id) ?? null, failed: !!i.failed };
 }
 const queueView = () => queue.list().map(songView);
 const nowView = () => {
   const key = state.now && library.keyOf(state.now);
-  return state.now && { ...state.now, ...splitView(state.now), guide: guideText(state.now), key: library.get(key) ? key : null, favorite: library.isFavorite(state.now) };
+  return state.now && { ...state.now, ...splitView(state.now), guide: guideText(state.now), who: chose(state.now), key: library.get(key) ? key : null, favorite: library.isFavorite(state.now) };
 };
 // tapes: các lượt hát còn cần bản thu tạm để chấm bù.
 const wholeState = () => ({ ...state, tapes: [...(state.now && owed === turn ? [state.round] : []), ...late.keys()], now: nowView(), queue: queueView(), visual: canDraw(), voiceWish: settings.voiceLevel });
@@ -133,14 +134,14 @@ const canDraw = () => loaded?.type !== 'youtube'; // không vẽ đè lên trìn
 const toStage = (cmd) => { if (stage && !stage.webContents.isDestroyed()) stage.webContents.send('stage-command', cmd); };
 // Tên bài hiện tại và bài tiếp theo, hiện đè phía trên hình với mọi nguồn.
 function sendInfo() {
-  const brief = (i) => i && { title: i.title, by: i.by };
+  const brief = (i) => i && { title: i.title, by: both(i) };
   toStage({ name: 'info', now: brief(state.now), next: brief(queue.next()), waiting: queue.list().length });
 }
 function phoneSnapshot() {
   return {
-    now: state.now && { title: state.now.title, by: state.now.by, full: state.now.full }, guest: !!settings.guest, lists: state.lists, secure: state.phone.secure, folder: state.folder.count, look: state.look, lang: getLang(), rate: state.rate, playing: ['playing', 'buffering'].includes(status.state),
+    now: state.now && { title: state.now.title, who: chose(state.now), full: state.now.full }, guest: !!settings.guest, lists: state.lists, secure: state.phone.secure, folder: state.folder.count, look: state.look, lang: getLang(), rate: state.rate, playing: ['playing', 'buffering'].includes(status.state),
     opening: !!state.download, waiting: held?.kind || '', time: Math.floor(status.time), duration: Math.floor(status.duration), key: state.key, volume: state.volume, queue: queueView(),
-    duel: state.duel && { names: state.duel.names, votes: state.duel.votes }, board: state.board.slice(0, 5), sounds: state.sounds.map(({ name, label }) => ({ name, label })), visual: canDraw(),
+    duel: state.duel && { names: state.duel.names, votes: state.duel.votes }, board: state.board.slice(0, 5).map((s) => ({ title: s.title, score: s.score, by: both(s) })), names: [...new Set([...queue.list().flatMap((i) => [i.by, i.by2]), ...[...state.names].reverse()].filter(Boolean))].slice(0, 12), sounds: state.sounds.map(({ name, label }) => ({ name, label })), visual: canDraw(),
   };
 }
 
@@ -523,16 +524,16 @@ function finishScore() {
       pushBoard();
       return { final: duel.finish() };
     }
-    song.by = names[duel.side()];
+    Object.assign(song, { by: names[duel.side()], by2: '' });
   }
-  const place = library.addScore({ title: song.title, by: song.by, score: r.score, level: settings.level, take: recordings.active() }, settings.sessionAt);
+  const place = library.addScore({ title: song.title, by: song.by, by2: song.by2, score: r.score, level: settings.level, take: recordings.active() }, settings.sessionAt);
   results.tests.score = { ...r, ...place };
   log('điểm', { ...r, ...place, level: settings.level });
   pushBoard();
   recordings.score(r.score);
   if (owed === turn && !counts) { late.set(state.round, { turn, key: library.keyOf(song), n: place.n, title: song.title, score: r.score, level: settings.level, recording: recordings.active() }); if (late.size > 3) late.delete(late.keys().next().value); }
   if (counts) duel.add([r.score]);
-  return { ...r, ...place, title: song.title, by: song.by, celebrate: settings.autoFx, final: duel.done() ? duel.finish() : null };
+  return { ...r, ...place, title: song.title, by: both(song), celebrate: settings.autoFx, final: duel.done() ? duel.finish() : null };
 }
 const pushBoard = () => pushState({ board: library.board(settings.sessionAt), names: library.names(), scored: library.countScores() });
 // Nghỉ hát quá lâu thì bảng "Buổi này" bắt đầu lại từ đầu. Điểm cũ vẫn còn trong hai bảng kia.
@@ -584,7 +585,7 @@ function closeSong() {
 function playNext({ pause = 0, result = null, final = null } = {}) {
   stopCurrent();
   tidyVideos();
-  const song = state.store.moving === null ? queue.take() : null, next = song && { title: song.title, by: song.by }, mine = turn;
+  const song = state.store.moving === null ? queue.take() : null, next = song && { title: song.title, who: chose(song) }, mine = turn;
   // Thẻ điểm của bài hiện trước, rồi tới thẻ kết quả cuộc thi nếu vừa thi xong.
   if (result) toStage({ name: 'score', turn, result, next: final ? null : next });
   const showFinal = () => { if (turn === mine && !loaded) toStage({ name: 'final', turn, final, next, celebrate: settings.autoFx }); };
@@ -613,7 +614,7 @@ function playNext({ pause = 0, result = null, final = null } = {}) {
 // Đang thi hát thì báo tới lượt ai, bình thường thì báo ai chọn bài.
 function whose(song) {
   if (duel.on()) return duel.kind() === 'chung' ? tr`${duel.names().join(tr(' và '))} thi hát` : tr`Tới lượt ${duel.names()[duel.side()]}`;
-  return song.by ? tr`${song.by} chọn` : '';
+  return chose(song);
 }
 // Bài đang chờ sau thẻ điểm mà có bài khác chen vào: trả nó về đầu hàng chờ để không bị mất.
 function putBack() {
@@ -693,7 +694,7 @@ function addSong(song, { first = false, now = false } = {}) {
   if (settings.autoSplit && canSplit(song) && hasSinger(song)) song = { ...song, noVoice: true };
   if (now) putBack();
   const item = queue.add(song, { first: first || now });
-  log('thêm bài', { type: item.type, id: item.id, by: item.by || undefined });
+  log('thêm bài', { type: item.type, id: item.id, by: both(item) || undefined });
   setImmediate(learnAhead);
   if (now) playNext();
   else if (state.now && status.state !== 'error') fillAhead(); // bài đang mở bị lỗi thì vào bài mới luôn
@@ -793,10 +794,10 @@ let lastSay = 0, emojiCount = 0;
 setInterval(() => { emojiCount = 0; }, 1000);
 const ACTIONS = {
   // key: bài lấy từ danh sách đã hát hoặc yêu thích. song: bài lấy từ kết quả tìm.
-  add({ by, first, now, ...pick }, from) {
+  add({ by, by2, first, now, ...pick }, from) {
     const song = chosen(pick);
     if (gone(song)) throw new Error(tr('File của bài này không còn trên máy.'));
-    const item = addSong({ ...song, by, phone: from?.phone || null }, { first: !!first && from?.host !== false, now: !!now && !from });
+    const item = addSong({ ...song, by, by2, phone: from?.phone || null }, { first: !!first && from?.host !== false, now: !!now && !from });
     return { qid: item.qid };
   },
   favorite({ on, ...pick }) { library.favorite(chosen(pick), on); pushState(); },
@@ -805,10 +806,10 @@ const ACTIONS = {
   'list-name'({ id, label }) { library.renameList(id, label); showLists(); },
   'list-drop'({ id }) { library.dropList(id); showLists(); },
   'list-put'({ id, on, ...pick }) { library.putIn(id, chosen(pick), on); showLists(); },
-  'list-sing'({ id, by }, from) {
+  'list-sing'({ id, by, by2 }, from) {
     const songs = library.songsIn(String(id)).map((s) => library.get(s.key)).filter((s) => !gone(s)), room = 100 - queue.list().length;
     if (!songs.length) throw new Error(tr('Danh sách này chưa có bài nào hát được.'));
-    for (const s of songs.slice(0, room)) addSong({ ...s, by, phone: from?.phone || null });
+    for (const s of songs.slice(0, room)) addSong({ ...s, by, by2, phone: from?.phone || null });
     return { count: Math.min(room, songs.length) };
   },
   remove({ qid }, from) {
@@ -817,6 +818,15 @@ const ACTIONS = {
     const item = queue.remove(+qid);
     if (item) { dropConvert(item); forget(); }
     if (item?.type === 'youtube' && state.now?.id !== item.id && !queue.list().some((i) => i.id === item.id)) downloader.cancel(item.id);
+  },
+  // Ghi ai hát một bài, một hoặc hai người. Sửa được lúc bài đang chờ và cả lúc đang hát, để điểm và bản thu mang đúng tên.
+  singers({ qid, by, by2 }, from) {
+    const now = state.now?.qid === +qid ? state.now : null, item = now || queue.list().find((i) => i.qid === +qid);
+    if (!item) throw new Error(tr('Bài này không còn trong danh sách.'));
+    if (from?.host === false && item.phone !== from.phone) throw new Error(tr('Bạn chỉ sửa được bài do bạn chọn.'));
+    if (now) Object.assign(now, pair(by, by2));
+    if (now && !duel.on() && recordings.active()) recordings.name(recordings.active(), now.by, now.by2); // đang thi thì bản thu mang tên hai bên
+    queue.sing(+qid, by, by2);
   },
   move: ({ qid, step }) => { queue.move(+qid, +step); },
   place: ({ qid, to }) => { queue.place(+qid, Math.round(+to)); },
@@ -885,7 +895,7 @@ const ACTIONS = {
 const EFFECTS = ['applause', 'cheer', 'whistle', 'drum', 'horn', 'trombone', 'confetti', 'fireworks', 'hearts', 'balloons'];
 const EMOJI = ['❤️', '👏', '🔥', '🎉', '😂', '😍', '🌹', '🍻'];
 // Khách chỉ chọn bài, bỏ bài của mình và cổ vũ. Chủ phòng thì điều khiển được cả buổi hát.
-const GUEST = new Set(['add', 'list-sing', 'remove', 'effect', 'emoji', 'say', 'vote']), PHONE = new Set([...GUEST, 'favorite', 'first', 'skip', 'toggle', 'restart', 'volume', 'key', 'tone', 'rate', 'greet']);
+const GUEST = new Set(['add', 'list-sing', 'remove', 'singers', 'effect', 'emoji', 'say', 'vote']), PHONE = new Set([...GUEST, 'favorite', 'first', 'skip', 'toggle', 'restart', 'volume', 'key', 'tone', 'rate', 'greet']);
 // from: null là bảng điều khiển trên máy, còn không thì là { phone, host } của điện thoại gửi lệnh.
 function act(cmd, from = null) {
   const name = String(cmd?.name);
@@ -1074,7 +1084,7 @@ function registerIpc() {
     if (next.lang) setTimeout(() => speak(next.lang), 0);
     if (o.keepHours !== undefined || o.roomGB !== undefined) return tidyVideos();
   });
-  handle('score-name', (n, by) => { const both = library.nameScore(+n, by); if (both) recordings.name(both.take, both.names.join(tr(' và '))); pushBoard(); });
+  handle('score-name', (n, by, by2) => { const got = library.nameScore(+n, by, by2); if (got) { const [one, ...rest] = got.names; recordings.name(got.take, one, rest.join(tr(' và '))); } pushBoard(); });
   handle('scores-clear', () => { late.clear(); const count = library.clearScores(); pushBoard(); return { count }; });
   // Bấm nhầm thì quay lại được buổi trước: at là lúc bắt đầu của buổi đó.
   handle('session-new', (at) => { const was = settings.sessionAt; saveSettings({ sessionAt: Number.isFinite(at) ? clamp(at, 0, Date.now()) : Date.now() }); pushBoard(); return { was }; });
@@ -1083,7 +1093,8 @@ function registerIpc() {
   handle('record-begin', ({ round, rate }) => {
     if (!settings.record || !state.now || round !== state.round) throw new Error(tr('Không thu bài này.'));
     if (lowDisk()) throw new Error(tr('Ổ đĩa sắp đầy nên không thu âm được.'));
-    return { id: recordings.begin({ title: state.now.title, by: duel.on() ? (duel.kind() === 'chung' ? duel.names().join(tr(' và ')) : duel.names()[duel.side()]) : state.now.by, rate }) };
+    const [by, by2] = !duel.on() ? [state.now.by, state.now.by2] : duel.kind() === 'chung' ? duel.names() : [duel.names()[duel.side()]];
+    return { id: recordings.begin({ title: state.now.title, by, by2, rate }) };
   });
   listen('record-chunk', (id, data) => recordings.chunk(id, data));
   listen('record-end', (id) => recordings.end(id));
@@ -1093,7 +1104,7 @@ function registerIpc() {
     saveSettings({ mix });
     return { name, link: state.phone.address && state.phone.port ? `http://${state.phone.address}:${state.phone.port}/thu/${code}` : '' };
   });
-  handle('record-name', (id, by) => { recordings.name(String(id), by); library.nameTake(String(id), by); pushBoard(); });
+  handle('record-name', (id, by, by2) => { recordings.name(String(id), by, by2); library.nameTake(String(id), by, by2); pushBoard(); });
   handle('record-remove', (id) => recordings.remove(id));
   handle('record-folder', () => { fs.mkdirSync(recordings.folder, { recursive: true }); return shell.openPath(recordings.folder).then(() => {}); });
   handle('sound-folder', () => shell.openPath(sounds.folder).then(() => {}));

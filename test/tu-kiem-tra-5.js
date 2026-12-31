@@ -124,6 +124,8 @@ module.exports = async function run(k) {
 
   // Đợi tách lời xong mới phát, và chấm bù đoạn đầu. Làm trước khi đổi thư mục lưu, vì lúc đó bộ tách giọng được mở lại.
   await require('./tu-kiem-tra-6')(k, true);
+  // Bấm vào hình để chọn bài, và ghi tên hai người cùng hát.
+  await require('./tu-kiem-tra-9')(k, true);
 
   // 10. Đổi thư mục lưu rồi đưa về chỗ cũ. Chuyển cả kho bài nên chỉ làm khi chạy với dữ liệu thử (KARA_APPDATA).
   if (process.env.KARA_APPDATA) {
@@ -146,7 +148,7 @@ module.exports = async function run(k) {
   n.ok = !!(n.system && n.busy && n.en && /Pick a song to start/.test(n.idle) && /^No songs yet/.test(n.queue) && n.phone && n.plays && n.now === 'Picked by Lan' && n.vi);
   k.shelf.remove(converter.list().map((x) => x.key).filter((x) => Object.values(keys).includes(x))); fs.rmSync(dir, { recursive: true, force: true });
   results.finished = new Date().toISOString();
-  t.ok = ['folder', 'convert', 'lists', 'queue', 'audio', 'show', 'pin', 'backup', 'wait', 'makeup', 'language'].every((x) => t[x].ok) && (!t.advice || t.advice.ok) && (!t.store || t.store.ok);
+  t.ok = ['folder', 'convert', 'lists', 'queue', 'audio', 'show', 'pin', 'backup', 'wait', 'makeup', 'picture', 'singers', 'touch', 'language'].every((x) => t[x].ok) && (!t.advice || t.advice.ok) && (!t.store || t.store.ok);
   k.save();
   console.log(JSON.stringify(t, null, 1));
   return t.ok;

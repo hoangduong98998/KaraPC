@@ -55,11 +55,27 @@ header { grid-area: top; display: flex; align-items: center; gap: 20px; padding:
 #suggest li > span b { font-weight: 800; }
 #suggest li:hover, #suggest [aria-selected=true] { background: var(--over); }
 #suggest button { width: 42px; padding: 0; background: none; color: var(--muted); }
-/* Tên người hát: có tên thì viền sáng lên, để nhớ là các bài chọn tiếp vẫn ghi tên này. */
-#whoBox { position: relative; flex: 0 1 170px; min-width: 110px; }
-#whoBox .i { position: absolute; left: 10px; top: 10px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
-#forWho { width: 100%; padding-left: 38px; font-size: 14px; }
-#forWho:not(:placeholder-shown) { border-color: var(--gold); font-weight: 600; }
+/* Tên một hoặc hai người hát: có tên thì viền sáng lên, để nhớ là các bài chọn tiếp vẫn ghi tên này. */
+#whoBox { display: flex; flex: 0 1 290px; min-width: 0; }
+#whoBox label { position: relative; flex: 1 1 0; min-width: 0; }
+#whoBox .i { position: absolute; z-index: 1; left: 9px; top: 11px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+#whoBox input { padding: 0 6px 0 33px; font-size: 14px; }
+#whoBox label:first-child input { border-radius: 4px 0 0 4px; }
+#whoBox label:last-child input { margin-left: -1px; border-radius: 0 4px 4px 0; }
+#whoBox input:not(:placeholder-shown) { position: relative; border-color: var(--gold); font-weight: 600; }
+#whoBox input::-webkit-calendar-picker-indicator, .pairs input::-webkit-calendar-picker-indicator { display: none !important; } /* mũi tên của danh sách gợi ý chiếm mất chỗ của tên */
+/* Tên người hát của một bài, bấm vào để sửa */
+.whose { gap: 4px; min-height: 0; max-width: calc(100% + 4px); padding: 1px 4px; margin-left: -4px; background: none; color: var(--text); font-size: inherit; vertical-align: bottom; }
+.whose span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whose .i { width: 12px; height: 12px; color: var(--muted); }
+.whose.none { color: var(--gold); }
+#whoDialog .field { display: grid; justify-content: stretch; gap: 6px; }
+#whoDialog .names { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+#whoDialog .names button { min-height: 34px; padding: 0 13px; border-radius: 17px; }
+#whoDialog .names [aria-pressed=true] { background: var(--text); color: var(--bg); font-weight: 600; }
+#whoDialog .bad { margin: 0 0 10px; color: var(--bad); }
+#whoDialog .bad:empty { display: none; }
+#whoDialog .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .screen { margin-left: auto; display: flex; gap: 8px; }
 .screen select { max-width: 240px; }
 #extend[aria-pressed=true] { background: var(--red); color: #fff; }
@@ -92,7 +108,11 @@ main { grid-area: main; min-height: 0; }
 .songs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px 14px; }
 #recent { margin-top: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .songs li { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 9px 6px; align-content: start; }
-.shot { grid-column: 1 / -1; position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--hole); }
+.shot { grid-column: 1 / -1; position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--hole); cursor: pointer; }
+.shot:hover img { filter: brightness(1.12); }
+.shot em { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 7px; background: rgb(0 0 0 / .62); color: #fff; font-style: normal; font-size: 16px; font-weight: 600; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.shot em .i { width: 26px; height: 26px; color: #6fcf7d; }
+.done .shot em { opacity: 1; }
 .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .shot > span { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .82); color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .shot > .star { position: absolute; top: 6px; right: 6px; width: 36px; min-height: 36px; border-radius: 50%; background: rgb(0 0 0 / .62); color: #fff; }
@@ -104,7 +124,7 @@ main { grid-area: main; min-height: 0; }
 .songs .text span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .add { align-self: start; width: 40px; min-height: 40px; padding: 0; border-radius: 50%; }
 .add .i { width: 24px; height: 24px; }
-.add.done { background: var(--good); color: #06210c; }
+.done .add, .done .add:hover:not(:disabled) { background: var(--good); color: #06210c; }
 .star { padding: 0; color: var(--muted); }
 .star.on .i { fill: var(--gold); color: var(--gold); }
 .shot > .star.on .i { fill: #ffb91a; color: #ffb91a; }
@@ -143,7 +163,7 @@ main { grid-area: main; min-height: 0; }
 .songs.rows li > button { flex: none; width: 40px; padding: 0; background: none; color: var(--muted); }
 .songs.rows li > button:hover { background: var(--over); color: var(--text); }
 .songs.rows li > .add { align-self: center; background: var(--red); color: #fff; }
-.songs.rows li > .add.done { background: var(--good); }
+.songs.rows li.done > .add { background: var(--good); }
 .songs.rows li > .star.on { color: var(--gold); }
 #folderBar, #oneList { margin-top: 14px; }
 #folderBar button, #oneList button { min-height: 36px; padding: 0 14px 0 11px; }
@@ -313,7 +333,11 @@ dl.keys dd { margin: 0; }
 #board .text, #top .text { flex: 1; min-width: 0; display: grid; gap: 3px; font-size: 12px; }
 #top .text b { font-size: 14px; font-weight: 600; }
 #board .text span, #top .text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#board input { min-height: 32px; background: none; border-color: transparent; padding: 0 6px; margin-left: -7px; font-size: 14px; font-weight: 600; }
+.pairs { display: flex; gap: 6px; min-width: 0; }
+.pairs input { flex: 1 1 0; }
+#board .pairs { margin-left: -7px; }
+#board input { min-height: 32px; background: none; border-color: transparent; padding: 0 6px; font-size: 14px; font-weight: 600; }
+#board .pairs input:last-child::placeholder { font-weight: 400; opacity: .75; }
 #board input:hover, #board input:focus { border-color: var(--edge); background: var(--field); }
 #board strong, #top strong { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
 #board button, #recordings .line > button:last-child { width: 36px; min-height: 36px; padding: 0; background: none; color: var(--muted); }
@@ -331,12 +355,13 @@ dl.keys dd { margin: 0; }
 .versus .on { box-shadow: inset 0 -4px var(--gold); }
 .versus b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .versus strong { font-size: 40px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
-#recordings { list-style: none; margin: 0; padding: 0; max-width: 620px; }
+#recordings { list-style: none; margin: 0; padding: 0; max-width: 780px; }
 #recordings li { border-top: 1px solid var(--line); }
 #recordings .line { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 #recordings .text { flex: 1; min-width: 0; display: grid; justify-content: stretch; justify-items: start; gap: 2px; padding: 8px 6px; text-align: left; background: none; }
 #recordings .text b, #recordings .text span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#recordings .who { flex: 0 0 170px; min-width: 0; min-height: 34px; font-size: 13px; background: none; border-color: var(--edge); }
+#recordings .pairs { flex: 0 1 310px; }
+#recordings .who { min-height: 34px; font-size: 13px; background: none; border-color: var(--edge); }
 #recordings .who:hover, #recordings .who:focus { background: var(--field); }
 #recordings .text b { font-weight: 600; }
 #recordings .text span { font-size: 12.5px; }
@@ -367,4 +392,7 @@ canvas { width: 100%; height: 110px; background: var(--well); border-radius: 4px
 @media (max-width: 1230px) { .pair { grid-template-columns: 38px minmax(46px, auto) 38px; } #voiceBox .seg button, #toneBox .seg button { padding: 0 10px; } }
 @media (max-width: 1230px) { body { grid-template-columns: 78px minmax(0, 1fr) 300px; } footer .keys { gap: 5px; } footer .keys > button { width: 60px; } #toggle { width: 74px !important; } #soundsKey, #visualsKey { width: 64px !important; } #volume { width: 58px; } .loud { padding: 0 8px; } header { gap: 12px; } #credits li { grid-template-columns: 130px minmax(0, 1fr) auto; } }
 /* Cửa sổ hẹp mà có nhiều màn hình để chọn: nhường chỗ cho ô tìm */
-@media (max-width: 1230px) { header:has(#targetBox:not([hidden])) { gap: 8px; } header:has(#targetBox:not([hidden])) .seg button { padding: 0 10px; } header:has(#targetBox:not([hidden])) .screen { gap: 6px; } header:has(#targetBox:not([hidden])) #target { width: 104px; } header:has(#targetBox:not([hidden])) .screen .i { display: none; } #whoBox { flex-basis: 130px; } }
+@media (max-width: 1230px) { header:has(#targetBox:not([hidden])) { gap: 8px; } header:has(#targetBox:not([hidden])) .seg button { padding: 0 10px; } header:has(#targetBox:not([hidden])) .screen { gap: 6px; } header:has(#targetBox:not([hidden])) #target { width: 104px; } header:has(#targetBox:not([hidden])) .screen .i { display: none; } }
+/* Thanh trên chật: hai ô tên thu lại còn một ô "Ai hát?", bấm vào hoặc có tên thì hiện đủ hai ô */
+@media (max-width: 1230px) { #whoBox { flex-basis: 220px; } #whoBox:not(:focus-within, :has(input:not(:placeholder-shown))) { flex-basis: 130px; } #whoBox:not(:focus-within, :has(input:not(:placeholder-shown))) label:last-child { display: none; } }
+@media (max-width: 1480px) { header:has(#targetBox:not([hidden])) #whoBox { flex-basis: 220px; } header:has(#targetBox:not([hidden])) #whoBox:not(:focus-within, :has(input:not(:placeholder-shown))) { flex-basis: 130px; } header:has(#targetBox:not([hidden])) #whoBox:not(:focus-within, :has(input:not(:placeholder-shown))) label:last-child { display: none; } }

@@ -296,7 +296,7 @@ function showScore({ result, next }) {
   get('say').textContent = result.comment;
   get('rank').textContent = result.total > 1 ? tr`Hạng ${result.rank} trong ${result.total} lượt hát của buổi này` : '';
   get('next').hidden = !next;
-  if (next) get('next').textContent = tr`Bài tiếp theo: ${next.title}${next.by ? tr` (${next.by} chọn)` : ''}`;
+  if (next) get('next').textContent = tr`Bài tiếp theo: ${next.title}${next.who ? ` (${next.who})` : ''}`;
   get('parts').replaceChildren(...Object.entries(PARTS).filter(([k]) => result.parts[k] != null).map(([k, name]) => {
     const row = document.createElement('div'), label = document.createElement('span'), bar = document.createElement('i'), fill = document.createElement('u');
     label.textContent = k === 'note' && result.notes ? `${tr(name)} ${result.right}/${result.notes}` : tr(name); fill.style.width = `${Math.round(result.parts[k] * 100)}%`;
