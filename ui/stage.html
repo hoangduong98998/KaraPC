@@ -12,7 +12,7 @@
   html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
   body > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; box-sizing: border-box; }
   video { background: #000; object-fit: contain; }
-  #fx, #lane, #info, #cornerQr, #say { pointer-events: none; }
+  #fx, #lane, #info, #cornerQr { pointer-events: none; }
   /* Thanh nốt nằm ngay dưới tên bài, chừa chỗ cho mã QR ở góc phải và lời hát ở phía dưới. */
   #lane { inset: 13vh auto auto 2vw; width: 80vw; height: 17vh; border-radius: 1.2vh; background: rgb(0 0 0 / .55); transition: opacity .4s; }
 
@@ -85,8 +85,15 @@
   #duel b { font-variant-numeric: tabular-nums; min-width: 1.3em; text-align: center; }
   #duel small { color: #a6a6a6; font-size: .7em; }
   #info.duel #now { max-width: 25vw; } #info.duel #next { max-width: 25vw; } #info.duel.qr #next { max-width: 14vw; }
-  #turn { z-index: 2; inset: 34vh auto auto 50%; translate: -50% 0; width: max-content; height: auto; max-width: 80vw; padding: .3em 1em; border-radius: 1em; background: #ffb91a; color: #241800; font-size: max(18px, min(3.8vw, 6.67vh)); font-weight: 800; pointer-events: none; }
-  #turn.quick { top: 15vh; font-size: max(14px, min(2.4vw, 4.26vh)); }
+  /* Bảng tỉ số đã có tên người hát, nên nhường chỗ đó cho tên bài và cho xuống hai dòng. */
+  #info.duel p { font-size: max(9px, min(1.3vw, 2.35vh)); line-height: 1.25; } #info.duel #now span, #info.duel.qr #next span { display: none; }
+  #info.duel b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  /* Các lời báo hiện chốc lát xếp chồng từ trên xuống, bắt đầu ở dưới mã QR và dưới thanh nốt để không che hai thứ đó. */
+  #notices { z-index: 2; inset: 15vh 0 auto; height: auto; display: flex; flex-direction: column; align-items: center; gap: 1.6vh; pointer-events: none; }
+  body:has(#cornerQr:not([hidden])) #notices { top: 24vh; }
+  body:has(#lane:not([hidden])) #notices { top: 32vh; }
+  #turn { max-width: 80vw; padding: .3em 1em; border-radius: 1em; background: #ffb91a; color: #241800; font-size: max(18px, min(3.8vw, 6.67vh)); font-weight: 800; }
+  #turn.quick { font-size: max(14px, min(2.4vw, 4.26vh)); }
   #final { display: grid; place-content: center; justify-items: center; gap: 2.4vh; padding: 5vh 6vw; text-align: center; background: var(--back); }
   #final > * { position: relative; z-index: 1; margin: 0; }
   #final .win { font-size: max(22px, min(5vw, 8.89vh)); font-weight: 800; color: var(--accent); line-height: 1.2; }
@@ -101,8 +108,7 @@
   #rec::before { content: "● "; }
 
   /* Lời nhắn gửi từ điện thoại. */
-  #say { z-index: 2; inset: 13vh auto auto 50%; translate: -50% 0; width: max-content; height: auto; max-width: 62vw; padding: .7em 1.4em; border-radius: 2em; background: rgb(0 0 0 / .86); font-size: max(13px, min(2vw, 3.52vh)); line-height: 1.3; animation: slide 6s both; overflow-wrap: anywhere; }
-  body:has(#greet:not([hidden])) #say { top: 45vh; } /* lời chúc to đang chiếm chỗ phía trên */
+  #say { max-width: 62vw; padding: .7em 1.4em; border-radius: 2em; background: rgb(0 0 0 / .86); font-size: max(13px, min(2vw, 3.52vh)); line-height: 1.3; animation: slide 6s both; overflow-wrap: anywhere; }
   #say b { color: #ffb91a; margin-right: .6em; }
   #say b:empty { display: none; }
   @keyframes slide { 0% { opacity: 0; transform: translateY(-40%); } 7%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
@@ -110,7 +116,7 @@
   #ticker { z-index: 1; height: auto; bottom: auto; overflow: hidden; padding: .45em 0; background: rgb(0 0 0 / .6); white-space: nowrap; font-size: max(12px, min(2vw, 3.52vh)); font-weight: 600; color: var(--accent); pointer-events: none; }
   #ticker span { display: inline-block; padding-left: 100vw; animation: run 20s linear infinite; }
   @keyframes run { to { transform: translateX(-100%); } }
-  #greet { z-index: 2; inset: 15vh auto auto 50%; translate: -50% 0; width: max-content; height: auto; max-width: 86vw; padding: .3em .7em; border-radius: .35em; background: rgb(0 0 0 / .72); color: #ffe08a; text-align: center; text-wrap: balance; font-size: max(20px, min(5.4vw, 9.63vh)); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; pointer-events: none; animation: greet 7s both; }
+  #greet { max-width: 86vw; padding: .3em .7em; border-radius: .35em; background: rgb(0 0 0 / .72); color: #ffe08a; text-align: center; text-wrap: balance; font-size: max(20px, min(5.4vw, 9.63vh)); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; animation: greet 7s both; }
   @keyframes greet { 0% { opacity: 0; transform: scale(.6); } 6% { opacity: 1; transform: scale(1.05); } 9%, 93% { opacity: 1; transform: none; } 100% { opacity: 0; } }
   #own { z-index: 2; inset: 14vh auto auto 50%; translate: -50% 0; width: auto; height: auto; min-width: 22vw; max-width: 46vw; max-height: 46vh; object-fit: contain; pointer-events: none; animation: greet 4.5s both; }
   @media (prefers-reduced-motion: reduce) { #say, #score.done .number, #cardBar:indeterminate { animation: none; } }
@@ -139,11 +145,9 @@
     <div id="next"><small>Bài tiếp theo</small><p><b></b><span></span></p></div>
   </div>
   <div id="duel" hidden><span><em></em><b></b></span><small></small><span><b></b><em></em></span></div>
-  <div id="turn" hidden></div>
   <div id="cornerQr" hidden></div>
-  <div id="say" hidden><b></b><span></span></div>
   <div id="ticker" hidden><span></span></div>
-  <div id="greet" hidden></div>
+  <div id="notices"><div id="turn" hidden></div><div id="greet" hidden></div><div id="say" hidden><b></b><span></span></div></div>
   <img id="own" alt="" hidden>
   <script type="module" src="stage.js"></script>
 </body>

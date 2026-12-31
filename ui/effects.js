@@ -12,7 +12,8 @@ export function createEffects(canvas) {
     const real = canvas.clientWidth * devicePixelRatio, r = Math.min(real, real > 2560 ? 1280 : 1920) / canvas.clientWidth, w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
     if (canvas.clientWidth && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
   }
-  function start() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); } }
+  const seen = (on) => { canvas.style.visibility = on ? 'visible' : 'hidden'; }; seen(false); // không có gì để vẽ thì bỏ hẳn lớp này, đỡ cho card đồ họa một lớp trong suốt phủ kín màn hình
+  function start() { if (!running) { running = true; seen(true); last = performance.now(); requestAnimationFrame(step); } }
   function step(t) {
     const dt = Math.min(0.05, (t - last) / 1000), w = canvas.width, h = canvas.height;
     last = t;
@@ -27,7 +28,7 @@ export function createEffects(canvas) {
     }
     g.globalAlpha = 1;
     bits = bits.filter((b) => b.life > 0 && b.y < h * 1.15);
-    if (bits.length) requestAnimationFrame(step); else { running = false; g.clearRect(0, 0, w, h); }
+    if (bits.length) requestAnimationFrame(step); else { running = false; g.clearRect(0, 0, w, h); seen(false); }
   }
   const add = (list) => { fit(); if (bits.length < 1500) bits.push(...list); start(); };
 

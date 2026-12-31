@@ -33,10 +33,10 @@ export function createLane(canvas, clock, tint = () => '#dfe5ff') {
   function draw() {
     if (!on) return;
     requestAnimationFrame(draw);
-    const w = Math.round(canvas.clientWidth * devicePixelRatio), h = Math.round(canvas.clientHeight * devicePixelRatio);
+    const real = Math.min(devicePixelRatio, 1920 / innerWidth), w = Math.round(canvas.clientWidth * real), h = Math.round(canvas.clientHeight * real); // TV 4K cũng chỉ vẽ ở cỡ Full HD
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     g.clearRect(0, 0, w, h);
-    const now = clock(), x = (t) => ((t - now + BACK) / (BACK + AHEAD)) * w, y = (m) => h - ((Math.max(low, Math.min(high, m)) - low) / (high - low)) * (h - 14 * devicePixelRatio) - 7 * devicePixelRatio;
+    const now = clock(), x = (t) => ((t - now + BACK) / (BACK + AHEAD)) * w, y = (m) => h - ((Math.max(low, Math.min(high, m)) - low) / (high - low)) * (h - 14 * real) - 7 * real;
     const seen = notes.some((n) => n[0] < now + AHEAD && n[0] + n[1] > now - BACK);
     canvas.style.opacity = seen ? 1 : 0; // đoạn nhạc dạo thì ẩn đi
     if (!seen) return;

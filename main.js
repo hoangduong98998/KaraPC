@@ -8,6 +8,7 @@ const { createTools } = require('./lib/tools');
 const { createDownloader } = require('./lib/downloader');
 const { createBackdrop } = require('./lib/backdrop');
 const { createStrain } = require('./lib/strain');
+const { chooseCard, cardInUse } = require('./lib/graphics');
 const { createAdvice, createSearch, createSuggest, KINDS } = require('./lib/search');
 const { createQueue } = require('./lib/queue');
 const { pair, both, chose } = require('./lib/people');
@@ -67,6 +68,7 @@ const RESULT_FILE = path.join(RESULT_DIR, 'ket-qua-thu.json');
 const UPDATE_FROM = (process.env.KARA_APPDATA && process.env.KARA_CAP_NHAT) || ''; // máy chủ giả để thử phần tự cập nhật, chỉ có tác dụng khi đang thử
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
+chooseCard({ app, dir: app.getPath('userData'), version: about.version, onLog: (...a) => log(...a) });
 
 let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, hearing, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater, backdrop, strain;
 let turn = 0; // tăng mỗi lần đổi bài, để kết quả của bài cũ đến muộn không chen vào
@@ -321,9 +323,10 @@ function screenMode() {
   const d = state.mode === 'extend' && state.stageDisplay !== null && screen.getAllDisplays().find((x) => x.id === state.stageDisplay);
   return d ? `${Math.round(d.size.width * d.scaleFactor)}x${Math.round(d.size.height * d.scaleFactor)}@${Math.round(d.displayFrequency)}` : '';
 }
+
 // Khác 0: khung xem lại ở bảng điều khiển tự phát file của bài thay vì chép hình từ màn chiếu. Số này đổi khi mở file khác.
 let opened = 0;
-const lightNow = () => (strain.level() && loaded?.type === 'file' ? opened : 0);
+const lightNow = () => (strain.easy() && loaded?.type === 'file' ? opened : 0);
 
 // Cửa sổ điều khiển nằm trên màn hình sắp chiếu thì chuyển sang màn hình còn lại.
 function clearStageDisplay(displays, target) {
@@ -1167,7 +1170,7 @@ function registerIpc() {
     if (!updater.pending()) throw new Error(tr('Bản mới chưa tải xong.'));
     comeBack = true; setTimeout(() => win.close(), 50);
   });
-  handle('copy-details', () => { clipboard.writeText([`KaraPC ${about.version}`, `Windows ${process.getSystemVersion()}`, `Electron ${process.versions.electron}`, tr`CPU ${os.cpus()[0]?.model.trim()}, ${os.cpus().length} luồng, RAM ${Math.round(os.totalmem() / 2 ** 30)} GB`, tr`Tách giọng bằng ${settings.splitWith || tr('chưa dùng')}`].join('\n')); });
+  handle('copy-details', () => { clipboard.writeText([`KaraPC ${about.version}`, `Windows ${process.getSystemVersion()}`, `Electron ${process.versions.electron}`, tr`CPU ${os.cpus()[0]?.model.trim()}, ${os.cpus().length} luồng, RAM ${Math.round(os.totalmem() / 2 ** 30)} GB`, tr`Card đang vẽ: ${results.card || tr('chưa rõ')}`, tr`Tách giọng bằng ${settings.splitWith || tr('chưa dùng')}`].join('\n')); });
   handle('act', (cmd) => act(cmd));
   // Cho bảng điều khiển xem lại hình đang chiếu. Mã này chỉ bảng điều khiển dùng được và hết hạn sau 10 giây.
   // Trình duyệt chỉ cho xin nghe lại nhạc ngay sau một lần bấm, mà bản thu thì tự bắt đầu theo bài.
@@ -1239,7 +1242,7 @@ let phoneTick = 0;
 function onStageStatus(s) {
   if (s.wall) { results.tests.wall = s.wall; log('video nền', s.wall); return; }
   if (s.turn !== turn) return; // tin của bài trước đến muộn
-  if (s.smooth) return strain.sample(s.smooth);
+  if (s.smooth) return strain.mode() === screenMode() ? strain.sample(s.smooth) : screenChanged(); // chỉ đổi tần số quét thì Windows không báo gì, nên tự so
   if (s.stuck !== undefined) return log('hình bị kẹt, đã tua nhẹ', { time: s.stuck });
   if (s.error) {
     log('lỗi phát', { code: s.error, type: loaded && loaded.type, refererMode });
@@ -1337,7 +1340,8 @@ app.whenReady().then(async () => {
   setInterval(() => { if (state.store.moving === null) tidyVideos(); recordings.sweep(); if (!state.now) turnSession(); }, 5 * 60 * 1000);
   updater = createUpdater({ dir: path.join(dir, 'cap-nhat'), latest: (o) => latest({ ...o, from: UPDATE_FROM }), canInstall: app.isPackaged && process.platform === 'win32', busy: () => status.state === 'playing' || !!state.download || queue.list().length > 0, onChange: (update) => pushState({ update }), onLog: log });
   updater.tidy();
-  strain = createStrain({ weak: settings.weak, onWeak: (weak) => saveSettings({ weak: weak.slice(-20) }), onChange: (level, why) => { log('đổi mức nhẹ của màn chiếu', { level, why, screen: screenMode() }); partner.slow(level > 1); splitter.slow(level > 1); pushState({ light: lightNow() }); } });
+  cardInUse(app).then((card) => { results.card = card.name; log('card đang vẽ', card); }, () => {});
+  strain = createStrain({ weak: settings.weak, onWeak: (weak) => saveSettings({ weak: weak.slice(-20) }), onChange: (easy, why) => { log(easy ? 'việc ngầm nhường cho màn chiếu' : 'việc ngầm chạy lại như thường', { why, screen: screenMode() }); partner.slow(easy); splitter.slow(easy); toStage({ name: 'light', on: easy }); pushState({ light: lightNow() }); } });
   if (!test || test.backdrop) backdrop = createBackdrop({ dir: path.join(dir, 'video-nen'), tools, busy: () => !downloader.idle(), onChange: (id) => { if (id === settings.wall) showWall(id); }, onLog: log });
   // Chuẩn bị công cụ ngay khi mở phần mềm để bài đầu tiên không phải chờ.
   if (!test?.offline) tools.ensure().then(() => tools.yt(['--version'])).catch((e) => log('chưa chuẩn bị được công cụ', { message: e.message }));
