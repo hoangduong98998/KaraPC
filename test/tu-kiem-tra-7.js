@@ -34,16 +34,17 @@ module.exports = async function run(k) {
   if (songId) {
     act({ name: 'add', song: { type: 'youtube', id: songId, title: 'Bài để đo', channel: '', duration: 0 }, by: '' });
     rows.playing = await until(() => state.now?.id === songId && status().state === 'playing' && status().time > 8, 180000);
-    // Giả như màn chiếu bỏ nhiều hình: việc ngầm phải nhường, khung xem lại tự phát file bài đúng giờ với màn chiếu, hết khựng thì trở lại như cũ.
+    // Giả như màn chiếu bỏ nhiều hình: việc ngầm phải nhường, khung xem lại tự phát file bài đúng giờ với màn chiếu, mượt đủ lâu thì bài sau trở lại như cũ.
     const real = strain.mode(), l = rows.light = { screen: real }; strain.begin(real || 'màn hình thử@60'); await wait(5500); for (let i = 0; i < 3; i++) strain.sample({ frames: 60, dropped: 40 });
     const mirror = () => control.webContents.executeJavaScript(`(() => { const v = document.getElementById('mirror'); return { how: __test.mirroring(), copy: !v.srcObject && !!v.src, seen: !v.hidden, time: v.currentTime, muted: v.muted, size: v.videoWidth }; })()`), filter = () => onStage('document.getElementById("file").style.filter');
     Object.assign(l, { easy: strain.easy(), on: state.light, filter: await filter(), after: await until(async () => { const m = await mirror(); return m.copy && m.seen; }, 8000) }); await wait(3000);
     const [m, at] = await Promise.all([mirror(), onStage('document.getElementById("file").currentTime')]); Object.assign(l, m, { off: +(m.time - at).toFixed(2) });
-    for (let i = 0; i < 40 && strain.easy(); i++) strain.sample({ frames: 60, dropped: 0 });
+    // Mượt liền 15 phút thì bài sau trở lại như thường.
+    strain.sample({ frames: 54000, dropped: 0, seconds: 900 }); l.held = strain.easy(); strain.begin(strain.mode());
     l.back = await until(async () => { const x = await mirror(); return !x.copy && x.seen; }, 8000); l.clean = !await filter() && !state.light;
     // TV chỉ đổi tần số quét thì Windows không báo, phần mềm phải tự nhận ra.
     if (real) { strain.begin('1x1@1'); l.noticed = await until(() => strain.mode() === real, 5000); }
-    l.ok = l.easy && !!l.on && !!l.filter && !!l.after && l.muted && Math.abs(l.off) < 0.4 && !!l.back && l.clean && (!real || !!l.noticed); console.log(JSON.stringify(l));
+    l.ok = l.easy && l.held && !!l.on && !!l.filter && !!l.after && l.muted && Math.abs(l.off) < 0.4 && !!l.back && l.clean && (!real || !!l.noticed); console.log(JSON.stringify(l));
     if (process.argv.includes('--selftest-nhe')) { t.ok = l.ok; results.finished = new Date().toISOString(); k.save(); return t.ok; }
     for (const [w, h, fps] of [[1280, 720, 30], [0, 0, 0], [640, 360, 30], [640, 360, 15], [640, 360, 10], [320, 180, 10], [1280, 720, 30]]) {
       const r = { name: fps ? `Đang hát, khung ${w}x${h} ${fps} hình` : 'Đang hát, không khung xem lại' }; rows.rows.push(r);

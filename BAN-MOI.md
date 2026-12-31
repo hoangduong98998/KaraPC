@@ -2,6 +2,10 @@
 
 Mỗi mục là phần giới thiệu của một bản trên trang phát hành. Muốn ra bản mới: thêm một mục ở trên cùng, đổi `version` trong `package.json` cho khớp rồi đưa lên nhánh `main`. GitHub tự chạy thử, đóng gói và đăng bộ cài.
 
+## 1.6.2
+
+- **Máy yếu cắm TV 4K:** phần mềm đã nhẹ tay thì giữ tới hết bài, không trở lại giữa chừng rồi làm pháo hoa bị khựng. Hình mượt liền 15 phút thì bài sau phần mềm tự thử lại như thường.
+
 ## 1.6.1
 
 - **Tự chọn card đồ họa mạnh:** máy có hai card thì phần mềm vẽ bằng card mạnh hơn. Trên máy thử có Intel UHD 630 và GTX 1050 cắm TV 4K, pháo hoa không còn làm hình khựng. Card đó mà gặp lỗi thì lần mở sau để Windows tự chọn.
