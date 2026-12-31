@@ -2,6 +2,13 @@
 
 Mỗi mục là phần giới thiệu của một bản trên trang phát hành. Muốn ra bản mới: thêm một mục ở trên cùng, đổi `version` trong `package.json` cho khớp rồi đưa lên nhánh `main`. GitHub tự chạy thử, đóng gói và đăng bộ cài.
 
+## 1.6.0
+
+- **Bấm vào hình là chọn bài:** không cần bấm đúng dấu cộng nữa, trên cả máy tính và điện thoại. Trên điện thoại, vuốt để cuộn, giữ lâu hoặc chạm để dừng trang đang trôi thì không tính là chọn.
+- **Hai người hát chung một bài:** ghi được tên cả hai người khi chọn bài, ở bảng điểm và ở bản thu. Trên máy tính có thêm ô **Hát cùng?**, trên điện thoại có nút **Thêm người hát cùng**.
+- **Sửa tên lúc nào cũng được:** bấm vào tên có hình bút chì ở bài đang chờ hoặc bài đang hát. Các tên đã dùng hiện sẵn để bấm chọn.
+- Bài hai người hát được tính cho cả hai ở mục **Theo người** và khi bật **Xoay vòng**. Màn hình chiếu, thẻ điểm và tên file thu âm hiện cả hai tên.
+
 ## 1.5.1
 
 - **Video nền phát từ máy, không phát qua mạng nữa:** mười phút đầu của video được tải sẵn về máy, tối đa 300 MB, rồi phát lặp lại. Mạng chậm không còn làm hình khựng, và không còn tên kênh hay các nút của YouTube trên màn hình chiếu. Video hiện ngay thay vì phải đợi khoảng 5 giây.
