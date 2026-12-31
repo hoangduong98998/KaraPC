@@ -1214,6 +1214,7 @@ let phoneTick = 0;
 function onStageStatus(s) {
   if (s.wall) { results.tests.wall = s.wall; log('video nền', s.wall); return; }
   if (s.turn !== turn) return; // tin của bài trước đến muộn
+  if (s.stuck !== undefined) return log('hình bị kẹt, đã tua nhẹ', { time: s.stuck });
   if (s.error) {
     log('lỗi phát', { code: s.error, type: loaded && loaded.type, refererMode });
     if (s.error === 153 && refererMode === 'loopback') {

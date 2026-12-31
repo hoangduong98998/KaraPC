@@ -113,6 +113,16 @@ video.addEventListener('error', () => {
   if (kind === 'file' && video.getAttribute('src') && !dash) fail('file', tr('Không đọc được file này.'));
 });
 
+// Đã có sẵn dữ liệu phía trước mà hình vẫn đứng 4 giây (bộ giải mã của card đồ họa bị kẹt): tua nhẹ tại chỗ để nó chạy lại.
+let stuck = 0;
+setInterval(() => {
+  const t = video.currentTime, b = video.buffered; let ahead = 0;
+  for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.1 && b.end(i) > t) ahead = b.end(i) - t;
+  if (kind !== 'file' || holding || video.paused || video.ended || video.readyState > 2 || ahead < 1.5) { stuck = 0; return; }
+  if (++stuck < 4) return;
+  stuck = 0; video.currentTime = t + 0.05; kara.sendStatus({ turn, stuck: t });
+}, 1000);
+
 // ---------- Giọng ca sĩ đã tách ----------
 // Hình vẫn là video gốc. Khi tắt giọng ca sĩ, tiếng của video được thay bằng phần nhạc đã tách (beat), kèm tiếng ca sĩ nhỏ hơn nếu muốn.
 // Đang tách dở mà tua tới chỗ chưa có thì nghe tạm tiếng gốc, có rồi tự chuyển.
