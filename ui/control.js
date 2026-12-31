@@ -578,7 +578,7 @@ $('restore').onclick = async () => {
   $('backupNote').textContent = r.error || tr`Đã khôi phục cài đặt${got ? tr`, thêm ${got}` : ''}. Những gì đang có trên máy vẫn còn.`;
 };
 $('boardKind').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; boardKind = b.dataset.kind; for (const x of $('boardKind').children) x.setAttribute('aria-pressed', x === b); boardKey = ''; showScores(state); };
-$('wallForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ wall: $('wall').value }); $('wallNote').textContent = r.error || ($('wall').value.trim() ? tr('Đã lưu. Video hiện khi không có bài nào đang hát.') : tr('Đã tắt video nền.')); };
+$('wallForm').onsubmit = async (e) => { e.preventDefault(); const r = await kara.options({ wall: $('wall').value }); $('wallNote').textContent = r.error || ($('wall').value.trim() ? tr('Đã lưu. Video hiện sau khi tải xong, lúc không có bài nào đang hát.') : tr('Đã tắt video nền.')); };
 
 // Buổi mới và xóa hết điểm.
 let sessionWas = 0; // lúc bắt đầu của buổi trước, để bấm nhầm thì quay lại được

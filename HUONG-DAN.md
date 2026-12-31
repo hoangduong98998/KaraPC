@@ -45,7 +45,7 @@ Mở bằng biểu tượng **KaraPC** trên màn hình nền hoặc trong menu 
 
 - Có màn hình ngoài thì mở phần mềm là hình chiếu sang đó luôn, bảng điều khiển ở lại màn hình laptop. Chưa cắm màn hình ngoài thì phần mềm mở ở chế độ một cửa sổ. Không muốn tự chiếu thì bỏ dấu ở thẻ **Cài đặt**, mục **Màn hình ngoài**.
 - Cắm màn hình khi phần mềm đang mở thì bấm **Chiếu** để đưa hình ra HDMI. Muốn chiếu ra màn hình khác thì chọn ở ô **Màn hình**.
-- Khi chưa hát, màn hình chờ phát trực tuyến một video đã tắt tiếng. Hát xong, video chạy tiếp từ chỗ đã dừng. Đổi hoặc bỏ video ở thẻ **Cài đặt**.
+- Khi chưa hát, màn hình chờ phát lặp lại mười phút đầu của một video đã tắt tiếng. Đoạn này được tải về máy một lần, tối đa 300 MB. Hát xong, video chạy tiếp từ chỗ đã dừng. Đổi hoặc bỏ video ở thẻ **Cài đặt**.
 
 ## Giao diện và kiểu nền
 

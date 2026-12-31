@@ -2,6 +2,14 @@
 
 Mỗi mục là phần giới thiệu của một bản trên trang phát hành. Muốn ra bản mới: thêm một mục ở trên cùng, đổi `version` trong `package.json` cho khớp rồi đưa lên nhánh `main`. GitHub tự chạy thử, đóng gói và đăng bộ cài.
 
+## 1.5.1
+
+- **Video nền hết giật trên TV 4K:** mười phút đầu của video được tải sẵn về máy, tối đa 300 MB, rồi phát lặp lại. Hình không còn phụ thuộc mạng, và không còn tên kênh hay các nút của YouTube. Hết luôn đường kẻ tối ở mép trên màn hình chiếu.
+- **Nhắc khi TV chạy chậm:** TV đang ở dưới 45 Hz thì thẻ **Cài đặt**, mục **Màn hình ngoài** có lời nhắc và nút mở cài đặt màn hình của Windows để chọn 60 Hz.
+- Đổi độ phân giải, tỉ lệ phóng hay tần số quét của TV trong lúc đang chiếu thì hình tự đặt lại cho kín màn hình.
+- Pháo hoa, bóng bay và các hiệu ứng khác nét hơn trên TV 4K.
+- Lời nhắn từ điện thoại không còn đè lên lời chúc to.
+
 ## 1.5.0
 
 - **Tìm bằng giọng nói:** thanh tìm trên máy tính và trên điện thoại có thêm nút micro. Bấm, nói tên bài hoặc ca sĩ, nói xong là phần mềm tự tìm. Nghe được tiếng Việt và tiếng Anh. Lần đầu dùng, máy tính tải bộ nhận giọng nói khoảng 104 MB, hoặc 220 MB nếu chưa từng dùng tính năng tắt giọng ca sĩ. Giọng nói được đổi thành chữ ngay trên máy tính của bạn, không gửi ra ngoài và không lưu lại.
