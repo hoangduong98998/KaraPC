@@ -1,4 +1,4 @@
-const { app, BaseWindow, WebContentsView, ipcMain, screen, dialog, shell, session, nativeTheme, clipboard } = require('electron');
+const { app, BaseWindow, WebContentsView, ipcMain, screen, dialog, shell, session, nativeTheme, clipboard, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -8,6 +8,7 @@ const { createTools } = require('./lib/tools');
 const { createDownloader } = require('./lib/downloader');
 const { createBackdrop } = require('./lib/backdrop');
 const { createStrain } = require('./lib/strain');
+const { createAwake } = require('./lib/awake');
 const { chooseCard, cardInUse } = require('./lib/graphics');
 const { createAdvice, createSearch, createSuggest, KINDS } = require('./lib/search');
 const { createQueue } = require('./lib/queue');
@@ -70,7 +71,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
 chooseCard({ app, dir: app.getPath('userData'), version: about.version, onLog: (...a) => log(...a) });
 
-let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, hearing, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater, backdrop, strain;
+let win, stageWin, control, stage, server, origin, tools, downloader, search, suggest, hearing, remote, library, sounds, splitter, partner, recordings, shelf, folder, converter, advise, updater, backdrop, strain, awake;
 let turn = 0; // tăng mỗi lần đổi bài, để kết quả của bài cũ đến muộn không chen vào
 let nextTimer = null;
 let leaving = false; // Windows đang tắt máy hoặc đăng xuất: không cài lúc này, kẻo bị ngắt giữa chừng
@@ -932,6 +933,7 @@ function act(cmd, from = null) {
   const name = String(cmd?.name);
   if (!Object.hasOwn(ACTIONS, name) || (from && !PHONE.has(name))) throw new Error(tr('Không có lệnh này.'));
   if (from && !from.host && !GUEST.has(name)) throw new Error(tr('Chỉ chủ phòng làm được việc này. Nhập mã PIN ở mục Điều khiển.'));
+  awake.used();
   return ACTIONS[name](cmd, from) ?? {};
 }
 
@@ -1340,6 +1342,8 @@ app.whenReady().then(async () => {
   setInterval(() => { if (state.store.moving === null) tidyVideos(); recordings.sweep(); if (!state.now) turnSession(); }, 5 * 60 * 1000);
   updater = createUpdater({ dir: path.join(dir, 'cap-nhat'), latest: (o) => latest({ ...o, from: UPDATE_FROM }), canInstall: app.isPackaged && process.platform === 'win32', busy: () => status.state === 'playing' || !!state.download || queue.list().length > 0, onChange: (update) => pushState({ update }), onLog: log });
   updater.tidy();
+  awake = createAwake({ blocker: powerSaveBlocker, playing: () => status.state === 'playing', projecting: () => state.mode === 'extend' && state.stageDisplay !== null });
+  setInterval(() => awake.check(), 15 * 1000);
   cardInUse(app).then((card) => { results.card = card.name; log('card đang vẽ', card); }, () => {});
   strain = createStrain({ weak: settings.weak, onWeak: (weak) => saveSettings({ weak: weak.slice(-20) }), onChange: (easy, why) => { log(easy ? 'việc ngầm nhường cho màn chiếu' : 'việc ngầm chạy lại như thường', { why, screen: screenMode() }); partner.slow(easy); splitter.slow(easy); toStage({ name: 'light', on: easy }); pushState({ light: lightNow() }); } });
   if (!test || test.backdrop) backdrop = createBackdrop({ dir: path.join(dir, 'video-nen'), tools, busy: () => !downloader.idle(), onChange: (id) => { if (id === settings.wall) showWall(id); }, onLog: log });

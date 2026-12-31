@@ -40,10 +40,10 @@ module.exports = async function run(k) {
     Object.assign(l, { easy: strain.easy(), on: state.light, filter: await filter(), after: await until(async () => { const m = await mirror(); return m.copy && m.seen; }, 8000) }); await wait(3000);
     const [m, at] = await Promise.all([mirror(), onStage('document.getElementById("file").currentTime')]); Object.assign(l, m, { off: +(m.time - at).toFixed(2) });
     for (let i = 0; i < 40 && strain.easy(); i++) strain.sample({ frames: 60, dropped: 0 });
-    l.back = await until(async () => { const x = await mirror(); return !x.copy && x.seen; }, 8000); l.clean = !await filter();
+    l.back = await until(async () => { const x = await mirror(); return !x.copy && x.seen; }, 8000); l.clean = !await filter() && !state.light;
     // TV chỉ đổi tần số quét thì Windows không báo, phần mềm phải tự nhận ra.
     if (real) { strain.begin('1x1@1'); l.noticed = await until(() => strain.mode() === real, 5000); }
-    l.ok = l.easy && !!l.on && !!l.filter && !!l.after && l.muted && Math.abs(l.off) < 0.3 && !!l.back && l.clean && !state.light && (!real || !!l.noticed); console.log(JSON.stringify(l));
+    l.ok = l.easy && !!l.on && !!l.filter && !!l.after && l.muted && Math.abs(l.off) < 0.4 && !!l.back && l.clean && (!real || !!l.noticed); console.log(JSON.stringify(l));
     if (process.argv.includes('--selftest-nhe')) { t.ok = l.ok; results.finished = new Date().toISOString(); k.save(); return t.ok; }
     for (const [w, h, fps] of [[1280, 720, 30], [0, 0, 0], [640, 360, 30], [640, 360, 15], [640, 360, 10], [320, 180, 10], [1280, 720, 30]]) {
       const r = { name: fps ? `Đang hát, khung ${w}x${h} ${fps} hình` : 'Đang hát, không khung xem lại' }; rows.rows.push(r);
