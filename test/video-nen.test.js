@@ -53,6 +53,15 @@ test('đổi video khi đang tải thì chỉ báo video mới', async (t) => {
   assert.deepEqual(s.files(), [`${B}.mp4`]);
 });
 
+test('đổi video đúng lúc đang ghép file, rồi đổi lại ngay: không lẫn, không sót file', async (t) => {
+  let hold = null; const s = setup(t, {});
+  const slow = createBackdrop({ dir: s.dir, pause: 1, tools: { ensure: async () => {}, runFfmpeg: async (args) => { if (!hold) await new Promise((ok) => { hold = ok; }); fs.writeFileSync(args.at(-1), 'nen'); } }, resolve: () => ({ url: 'http://x/v', filesize: s.video.file.length }), fetch: async (_u, o) => { const [, from, to] = /bytes=(\d+)-(\d+)/.exec(o.headers.Range).map(Number); return new Response(s.video.file.subarray(from, to + 1), { status: 206 }); }, onChange: (id, file) => s.seen.push([id, file]) });
+  slow.want(A); await s.until(() => hold); slow.want(B); slow.want(A); await s.until(() => s.seen.length); hold();
+  await s.until(() => s.files().length === 1);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(s.seen.map((x) => x[0]), [A]); assert.deepEqual(s.files(), [`${A}.mp4`]); slow.stop();
+});
+
 test('không tải được thì báo để phát thẳng từ YouTube, lát sau thử lại', async (t) => {
   let n = 0; const file = sample().file.length;
   const s = setup(t, { resolve: () => { if (++n < 3) throw new Error('bị chặn'); return { url: 'http://x/v', filesize: file }; } });
