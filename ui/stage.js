@@ -122,6 +122,13 @@ setInterval(() => {
   if (++stuck < 4) return;
   stuck = 0; video.currentTime = t + 0.05; kara.sendStatus({ turn, stuck: t });
 }, 1000);
+// Mỗi giây báo đã phát và bỏ bao nhiêu hình, để main.js biết máy có đuối sức không (lib/strain.js).
+let counted = null;
+setInterval(() => {
+  const q = kind === 'file' && !holding && !video.paused && !video.seeking && video.readyState > 2 ? video.getVideoPlaybackQuality() : null, old = counted;
+  counted = q && { request, all: q.totalVideoFrames, dropped: q.droppedVideoFrames };
+  if (q && old?.request === request && q.totalVideoFrames > old.all) kara.sendStatus({ turn, smooth: { frames: q.totalVideoFrames - old.all, dropped: q.droppedVideoFrames - old.dropped } });
+}, 1000);
 
 // ---------- Giọng ca sĩ đã tách ----------
 // Hình vẫn là video gốc. Khi tắt giọng ca sĩ, tiếng của video được thay bằng phần nhạc đã tách (beat), kèm tiếng ca sĩ nhỏ hơn nếu muốn.
