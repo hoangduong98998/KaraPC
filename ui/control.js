@@ -781,6 +781,7 @@ $('latest').onclick = async () => {
   $('latest').disabled = false;
   if (r.error || !r.newer) $('aboutNote').textContent = r.error || (r.version ? tr('Bạn đang dùng bản mới nhất.') : tr('Chưa có bản nào được đăng trên GitHub.'));
 };
+$('slowOpen').onclick = () => kara.displaySettings();
 $('autoExtend').onchange = (e) => kara.options({ autoExtend: e.target.checked });
 $('autoUpdate').onchange = (e) => kara.options({ autoUpdate: e.target.checked });
 $('updateNow').onclick = async () => { const r = await kara.updateNow(); $('aboutNote').textContent = r.error || tr('Phần mềm sẽ tắt để cài bản mới, rồi tự mở lại sau khoảng nửa phút.'); };
@@ -864,6 +865,10 @@ function showState(s) {
   const many = s.displays.length > 1;
   $('targetBox').hidden = !many;
   fill($('target'), s.displays.map((d) => [`${d.label || tr('Màn hình laptop')} ${d.width}×${d.height}`, d.id, d.id === s.stageTarget]));
+  // TV 4K cắm qua dây hoặc đầu chuyển đời cũ thường chỉ chạy 30 Hz, khi đó hình nào cũng kém mượt.
+  const shown = s.displays.find((d) => d.id === s.stageTarget), slow = !!shown && shown.hz > 0 && shown.hz < 45;
+  $('slowBox').hidden = !slow;
+  if (slow) $('slowNote').textContent = tr`${shown.label || tr('Màn hình ngoài')} đang chạy ở ${shown.hz} Hz nên hình chuyển động kém mượt. Hãy chọn 60 Hz trong cài đặt Windows. Không có 60 Hz thì hạ độ phân giải xuống 1920×1080, hoặc thay dây HDMI hay đầu chuyển đời mới hơn.`;
   $('extend').title = many ? '' : tr('Chưa thấy màn hình ngoài. Nút này sẽ mở một cửa sổ rời để thử.');
 }
 
@@ -1027,6 +1032,6 @@ async function measure({ quietSeconds = 5, singSeconds = 8 } = {}) {
   $('measure').disabled = false;
 }
 $('measure').onclick = () => measure();
-window.__test = { tapes, recorder, sideAt, sides: () => sides, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
+window.__test = { tapes, recorder, sideAt, sides: () => sides, mirror: showMirror, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
 
 setupAudio();

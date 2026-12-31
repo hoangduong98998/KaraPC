@@ -27,10 +27,12 @@
   #info b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #info span { flex: none; font-size: .75em; color: #d6d6d6; }
 
-  /* Video nền: khung cao hơn màn hình để tên video và logo của YouTube nằm ngoài mép, hình vẫn vừa khít bề ngang. */
+  /* Video nền: đoạn đã tải về máy thì phủ kín màn hình. Phát thẳng từ YouTube thì khung cao hơn màn hình để tên kênh và các nút của YouTube nằm ngoài mép.
+     Khung được phóng to --k lần nên phần giấu đi cũng phải rộng ra bấy nhiêu lần. */
   #wall { overflow: hidden; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
   #wall.on { opacity: 1; }
-  #wall iframe { position: absolute; left: 0; top: 50%; width: calc(100vw / var(--k, 1)); height: calc((max(56.25vw, 100vh) + 26vh) / var(--k, 1)); transform: scale(var(--k, 1)) translateY(-50%); transform-origin: 0 0; border: 0; }
+  #wall video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  #wall iframe { position: absolute; left: 0; top: 50%; width: calc(100vw / var(--k, 1)); height: calc((max(56.25vw, 100vh) + max(26vh, 260px * var(--k, 1))) / var(--k, 1)); transform: scale(var(--k, 1)) translateY(-50%); transform-origin: 0 0; border: 0; }
   #yt { width: calc(100% / var(--k, 1)); height: calc(100% / var(--k, 1)); transform: scale(var(--k, 1)); transform-origin: 0 0; }
   #card { display: flex; align-items: flex-end; justify-content: space-between; gap: 6vw; padding: 12vh 5vw 7vh; background: var(--back); }
   #wall.on ~ #card { background: linear-gradient(transparent 25%, rgb(0 0 0 / .72)); text-shadow: 0 2px 12px rgb(0 0 0 / .8); }

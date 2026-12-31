@@ -235,9 +235,10 @@
         <h1>Màn hình ngoài</h1>
         <label class="check"><input type="checkbox" id="autoExtend"> Mở phần mềm là chiếu ra màn hình ngoài</label>
         <p class="muted">Chưa cắm màn hình ngoài thì phần mềm mở ở chế độ một cửa sổ.</p>
+        <div id="slowBox" hidden><p id="slowNote"></p><button id="slowOpen">Mở cài đặt màn hình của Windows</button></div>
         <h1>Màn hình chờ</h1>
         <form id="wallForm" class="row"><label class="stack">Video nền khi chưa hát<input id="wall" type="text" placeholder="Dán link YouTube, để trống là không dùng" autocomplete="off"></label><button>Lưu</button></form>
-        <p id="wallNote" class="muted">Video phát trực tuyến, tắt tiếng, không tải về máy.</p>
+        <p id="wallNote" class="muted">Mười phút đầu của video được tải về máy, tối đa 300 MB, rồi phát lặp lại, không có tiếng. Đổi video khác thì đoạn cũ được xóa.</p>
         <h1>Tách giọng</h1>
         <label class="check"><input type="checkbox" id="autoSplit"> Tự tắt giọng ca sĩ khi bài không phải bản karaoke</label>
         <h1>Bài đã tải</h1>

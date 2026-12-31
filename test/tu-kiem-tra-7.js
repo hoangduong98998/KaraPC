@@ -1,23 +1,49 @@
-// Đo video nền của màn hình chờ ở cỡ 4K, cần YouTube thật. Chạy bằng --selftest-7.
-// Màn hình không cần là 4K: khối chiếu được kéo to bằng 3840×2160 điểm ảnh, trình phát YouTube chỉ nhìn cỡ khung để chọn độ nét.
+// Đo video nền ngay trên màn hình ngoài đang cắm (TV, máy chiếu), cần YouTube thật. Chạy bằng --selftest-7.
+// So đoạn đã tải về với phát thẳng từ YouTube, có và không có khung xem lại ở bảng điều khiển.
 const { app, screen } = require('electron');
+const { execFile } = require('child_process');
+// Phần trăm GPU của từng loại việc, chỉ tính các tiến trình của phần mềm.
+const gpuLoad = () => new Promise((ok) => {
+  if (process.platform !== 'win32') return ok(null);
+  execFile('powershell', ['-NoProfile', '-Command', "(Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -SampleInterval 5 -MaxSamples 1).CounterSamples | Where-Object CookedValue -gt 0.5 | ForEach-Object { $_.InstanceName + '|' + $_.CookedValue }"], { windowsHide: true, timeout: 30000 }, (_e, out) => {
+    const mine = new Set(app.getAppMetrics().map((m) => m.pid)), sum = {};
+    for (const l of String(out || '').split(/\r?\n/)) { const m = /pid_(\d+)_.*phys_(\d+)_.*engtype_([^|]+)\|([\d.,]+)/.exec(l); if (!m) continue; const k = `${mine.has(+m[1]) ? '' : 'khác '}${m[3]} (${m[2]})`; sum[k] = Math.round((sum[k] || 0) + parseFloat(m[4].replace(',', '.'))); }
+    ok(sum);
+  });
+});
+// Chạy trong trang có thẻ video: đếm hình thật sự được đưa lên màn hình trong 15 giây.
+const COUNT = `new Promise((ok) => {
+  const v = document.querySelector('#wall video') || document.querySelector('video'); if (!v) return ok(null);
+  const q0 = v.getVideoPlaybackQuality(), t0 = v.currentTime, from = performance.now(), gaps = []; let last = 0, shown = 0, p0 = null;
+  const step = (_n, m) => { p0 ??= m.presentedFrames; shown = m.presentedFrames - p0; if (last) gaps.push(m.expectedDisplayTime - last); last = m.expectedDisplayTime; if (performance.now() - from < 15000) v.requestVideoFrameCallback(step); };
+  v.requestVideoFrameCallback(step);
+  setTimeout(() => { const q = v.getVideoPlaybackQuality(), s = (performance.now() - from) / 1000, sorted = [...gaps].sort((a, b) => a - b), mid = sorted[sorted.length >> 1] || 0;
+    ok({ size: v.videoWidth + 'x' + v.videoHeight, frames: q.totalVideoFrames - q0.totalVideoFrames, dropped: q.droppedVideoFrames - q0.droppedVideoFrames, perSecond: +(shown / s).toFixed(1), ran: +(v.currentTime - t0).toFixed(1), midGap: Math.round(mid), longestGap: Math.round(sorted.at(-1) || 0), late: gaps.filter((g) => g > mid * 1.7).length }); }, 15500);
+})`;
+const RAF = `new Promise((ok) => { let n = 0; const from = performance.now(); (function tick() { n++; const s = (performance.now() - from) / 1000; if (s > 12) ok(+(n / s).toFixed(1)); else requestAnimationFrame(tick); })(); })`;
 module.exports = async function run(k) {
-  const { win, stage, results, wait, toStage, settings } = k, t = results.tests, onStage = (code) => stage.webContents.executeJavaScript(code), rows = t.wall4k = { displays: screen.getAllDisplays().map((d) => ({ label: d.label, size: d.size, scale: d.scaleFactor, hz: d.displayFrequency })), rows: [] };
+  const { stage, control, results, wait, toStage, settings, setMode, backdrop, server, state } = k, t = results.tests, onStage = (code) => stage.webContents.executeJavaScript(code);
   const until = async (fn, ms) => { const from = Date.now(); while (Date.now() - from < ms) { if (await fn()) return +((Date.now() - from) / 1000).toFixed(1) || 0.1; await wait(200); } return false; };
-  try { rows.gpu = (await app.getGPUInfo('basic')).gpuDevice.map((g) => ({ vendor: g.vendorId, device: g.deviceId, active: g.active })); } catch { /* không đọc được thì thôi */ }
+  const wall = () => onStage('__test.wall()'), rows = t.wallTv = { displays: screen.getAllDisplays().map((d) => ({ label: d.label, size: d.size, scale: d.scaleFactor, hz: d.displayFrequency })), rows: [] };
   stage.webContents.setAudioMuted(true);
-  const id = settings.wall || k.WALL || 'VpGp3TE4Lck', scale = screen.getDisplayMatching(win.getBounds()).scaleFactor, old = stage.getBounds();
-  // Đọc thẻ video nằm trong khung của YouTube.
-  const video = async () => { for (const f of stage.webContents.mainFrame.framesInSubtree) if (/youtube/.test(f.url)) { try { const r = await f.executeJavaScript(`(() => { const v = document.querySelector('video'); if (!v) return null; const q = v.getVideoPlaybackQuality(); return { w: v.videoWidth, h: v.videoHeight, frames: q.totalVideoFrames, dropped: q.droppedVideoFrames, time: v.currentTime, box: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio, codec: (document.querySelector('#movie_player')?.getStatsForNerds?.() || {}).codecs || '' }; })()`); if (r) return r; } catch { /* khung khác */ } } return null; };
-  for (const [name, width, height, widest] of [['4K như bản cũ', 3840, 2160, 99999], ['4K, khung 1920', 3840, 2160, 1920], ['4K, khung 1600', 3840, 2160, 1600], ['4K, khung 1280', 3840, 2160, 1280], ['Full HD', 1920, 1080, 1920]]) {
+  await setMode('extend');
+  rows.stage = { ...await onStage('({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio })'), external: state.stageDisplay !== null };
+  const id = settings.wall, only = (process.argv.find((a) => a.startsWith('--selftest-chi=')) || '').slice(15);
+  backdrop.want(id);
+  rows.download = await until(() => backdrop.file() !== null, 15 * 60 * 1000); rows.file = !!backdrop.file();
+  const src = backdrop.file() ? server.addMedia(backdrop.file()) : false;
+  for (const [name, file, mirror] of [['Đoạn đã tải', src, true], ['Đoạn đã tải, không khung xem lại', src, false], ['YouTube', false, true], ['YouTube, không khung xem lại', false, false]]) {
+    if (only && !name.startsWith(only)) continue;
     const r = { name }; rows.rows.push(r);
-    toStage({ name: 'wall', id: '' }); stage.setBounds({ x: 0, y: 0, width: Math.round(width / scale), height: Math.round(height / scale) }); await wait(800); await onStage(`__test.widest(${widest})`); toStage({ name: 'wall', id }); toStage({ name: 'idle', turn: 0 });
-    r.shown = await until(async () => (await onStage('__test.wall()')).shown, 40000); await wait(12000);
-    const a = await video(); app.getAppMetrics(); const raf = await onStage(`new Promise((ok) => { let n = 0; const from = performance.now(); (function tick() { n++; const s = (performance.now() - from) / 1000; if (s > 15) ok(+(n / s).toFixed(1)); else requestAnimationFrame(tick); })(); })`), b = await video(), w = await onStage('__test.wall()');
-    Object.assign(r, { quality: w.quality, levels: w.levels.join(' '), long: Math.round(w.long), screenFps: raf, cpu: app.getAppMetrics().map((m) => `${m.type}${m.name ? ' ' + m.name : ''} ${m.cpu.percentCPUUsage.toFixed(0)}`).filter((x) => !/ 0$/.test(x)).join(', ') });
-    if (a && b) Object.assign(r, { size: `${b.w}x${b.h}`, box: b.box, codec: b.codec, fps: +((b.frames - a.frames) / (b.time - a.time)).toFixed(1), dropped: `${b.dropped - a.dropped}/${b.frames - a.frames}`, ran: +(b.time - a.time).toFixed(1) });
+    toStage({ name: 'wall', id: '', src: null }); await control.webContents.executeJavaScript(`__test.mirror(${mirror})`); await wait(600);
+    toStage({ name: 'wall', id, src: file }); toStage({ name: 'idle', turn: 0 });
+    r.shown = await until(async () => (await wall()).shown, 40000); await wait(8000);
+    const frame = file ? stage.webContents.mainFrame : stage.webContents.mainFrame.framesInSubtree.find((f) => /youtube/.test(f.url));
+    app.getAppMetrics();
+    const [count, raf, gpu] = await Promise.all([frame?.executeJavaScript(COUNT).catch((e) => ({ message: e.message })), onStage(RAF), gpuLoad()]);
+    Object.assign(r, count, { screenFps: raf, gpu, quality: (await wall()).quality, cpu: app.getAppMetrics().map((m) => `${m.type}${m.name ? ' ' + m.name : ''} ${m.cpu.percentCPUUsage.toFixed(0)}`).filter((x) => !/ 0$/.test(x)).join(', ') });
+    k.save(); console.log(JSON.stringify(r));
   }
-  stage.setBounds(old); await onStage('__test.widest(1920)');
-  const now = rows.rows[1]; results.finished = new Date().toISOString(); t.ok = !!now.shown && parseInt(now.size?.split('x')[1], 10) <= 1080; k.save(); console.log(JSON.stringify(rows, null, 1));
+  const now = rows.rows[0]; results.finished = new Date().toISOString(); t.ok = !!now.shown && rows.file && now.dropped <= now.frames * 0.02; k.save(); console.log(JSON.stringify(rows, null, 1));
   return t.ok;
 };

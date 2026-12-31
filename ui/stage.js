@@ -406,7 +406,7 @@ kara.onCommand((cmd) => {
   if (cmd.name === 'hold') hold(cmd);
   if (cmd.name === 'release') release();
   if (cmd.name === 'idle') card({ idle: true });
-  if (cmd.name === 'wall') wall.set(cmd.id);
+  if (cmd.name === 'wall') wall.set(cmd.id, cmd.src);
   if (cmd.name === 'info') info(cmd);
   if (cmd.name === 'qr') setQr(cmd);
   if (cmd.name === 'key') setKey(cmd.value);
