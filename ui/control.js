@@ -2,6 +2,7 @@ import { tr, views, decimal, lang } from './lang.js';
 import { detectPitch, hzToMidi, noteName, rmsDb, summarize } from '/lib/pitch.mjs';
 import { LEVELS, PARTS, comment, createScorer, toScore } from '/lib/score.mjs';
 import { drawQr } from './qr.js';
+import { playDash } from './dash.js';
 import { createTape } from '/lib/tape.mjs';
 import { createEnding } from '/lib/ending.mjs';
 import { createRecorder, createRecordings } from './record.js';
@@ -709,15 +710,20 @@ function tell(whole = false) {
 setInterval(tell, 500, false);
 
 // Khi chiếu ra màn hình ngoài, khung hình ở đây phát lại đúng những gì đang chiếu.
-let mirrorTurn = 0, mirroring = false, mirrorSize = { maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 };
-function showMirror(on) {
-  if (on === mirroring) return;
-  mirroring = on;
+// Chép hình từ màn hình to làm card đồ họa nặng thêm nhiều. Máy đuối sức (light khác 0) thì khung này tự phát file của bài, không tiếng, chạy theo giờ của màn chiếu.
+let mirrorTurn = 0, mirroring = '', mirrorSize = { maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 }, copying = null, copyTimer = null;
+function showMirror(on, light = 0) {
+  const want = !on ? '' : light ? `bài ${light}` : 'chép', was = mirroring;
+  if (want === was) return;
+  mirroring = want;
   const mine = ++mirrorTurn, video = $('mirror');
   for (const t of video.srcObject?.getTracks() || []) t.stop();
-  video.srcObject = null;
+  clearInterval(copyTimer); copying?.stop(); copying = null;
+  video.srcObject = null; video.removeAttribute('src'); video.playbackRate = 1;
   video.hidden = true;
-  $('away').hidden = !on;
+  $('away').hidden = !on || !!was;
+  if (on && was) setTimeout(() => { if (mine === mirrorTurn && video.hidden) $('away').hidden = false; }, 1500); // đang đổi cách thì khoan hiện dòng chữ
+  const seen = () => { video.hidden = false; $('away').hidden = true; };
   const start = async (tries) => {
     if (mine !== mirrorTurn) return;
     let stream;
@@ -728,10 +734,24 @@ function showMirror(on) {
     if (mine !== mirrorTurn) { for (const t of stream.getTracks()) t.stop(); return; }
     stream.getVideoTracks()[0].onended = () => setTimeout(start, 500, 3);
     video.srcObject = stream;
-    video.hidden = false;
-    $('away').hidden = true;
+    seen();
   };
-  if (on) start(3);
+  const copy = async () => {
+    const { item } = await kara.mirrorSource(true);
+    if (mine !== mirrorTurn || !item) return;
+    video.muted = true;
+    if (item.live) copying = playDash(video, item.live, () => {}); else video.src = item.url;
+    const follow = () => {
+      if (!video.readyState) return;
+      const rate = (state?.rate || 100) / 100, on = status.state === 'playing', goal = status.time + (on ? ((performance.now() - statusAt) / 1000) * rate : 0), off = goal - video.currentTime;
+      if (Math.abs(off) > 0.5 && !video.seeking) video.currentTime = Math.max(0, goal);
+      video.playbackRate = on ? rate * (1 + Math.max(-0.08, Math.min(0.08, off * 0.4))) : rate;
+      if (on && video.paused) video.play().catch(() => {}); else if (!on && !video.paused) video.pause();
+      if (video.hidden && video.readyState > 1 && Math.abs(off) < 1) seen();
+    };
+    copyTimer = setInterval(follow, 250);
+  };
+  if (light) copy().catch(() => {}); else if (on) start(3);
 }
 
 // ---------- Thi hát ----------
@@ -814,7 +834,7 @@ function showState(s) {
   const extend = s.mode === 'extend', full = !!s.now?.full;
   $('single').setAttribute('aria-pressed', !extend);
   $('extend').setAttribute('aria-pressed', extend);
-  showMirror(extend);
+  showMirror(extend, s.light);
   $('nowTitle').textContent = s.now ? s.now.title : tr('Chưa có bài hát');
   $('nowBy').textContent = s.now?.by ? tr`${s.now.by} chọn` : '';
   $('nowStar').hidden = !s.now?.key;
@@ -1032,6 +1052,6 @@ async function measure({ quietSeconds = 5, singSeconds = 8 } = {}) {
   $('measure').disabled = false;
 }
 $('measure').onclick = () => measure();
-window.__test = { tapes, recorder, sideAt, sides: () => sides, mirror: (on, size) => { if (size) mirrorSize = size; showMirror(false); showMirror(on); }, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
+window.__test = { tapes, recorder, sideAt, sides: () => sides, mirror: (on, size) => { if (size) mirrorSize = size; showMirror(false); showMirror(on); }, mirroring: () => mirroring, melody: () => (melody?.round === round ? melody.notes : null), measure, startMic, scorer: () => scorer, harmony: () => (harmony?.round === round ? harmony.harmony : null), frames: () => frames }; // dùng cho tự kiểm tra
 
 setupAudio();

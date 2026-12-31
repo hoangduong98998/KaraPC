@@ -50,7 +50,7 @@ contextBridge.exposeInMainWorld('kara', {
   soundSettings: () => ipcRenderer.send('sound-settings'),
   displaySettings: () => ipcRenderer.send('display-settings'),
   saveResult: (key, value) => ipcRenderer.send('save-result', key, value),
-  mirrorSource: () => ipcRenderer.invoke('mirror-source'),
+  mirrorSource: (light) => ipcRenderer.invoke('mirror-source', light),
   getState: () => ipcRenderer.invoke('get-state'),
   onState: on('state'),
   onStatus: on('status'),
